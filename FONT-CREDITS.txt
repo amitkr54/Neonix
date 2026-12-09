@@ -1,0 +1,7 @@
+Bradley Hand ITC font
+--------------------
+Font file supplied by the site owner in Bradley-Hand-Font.zip (BRADHI.ttf).
+The accompanying readme identifies FontsMagazine.com as the provider and requests
+commercial-use attribution. No commercial license document was included in the ZIP.
+Please verify that your license permits commercial website embedding and neon-sign
+production before deploying this font publicly.
