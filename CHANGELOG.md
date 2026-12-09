@@ -1,3 +1,8 @@
+## Unreleased
+- Removed only the 40 computer-drawn/SVG-like product pages and their cards; the 80 photoreal AI-image products, real product photos and spiritual pages are kept.
+- Removed those 40 URLs from sitemap.xml and added 301 redirects to their category pages.
+- Added tools/remove_svg_products.py for the audited, repeatable cleanup.
+
 ## 1.9.45
 - Area price is now worked out on the neon sign size (acrylic size minus 2 in each way), as the designer does; the acrylic size is what is shown. Makeup Small set to about 24 x 24 in.
 
