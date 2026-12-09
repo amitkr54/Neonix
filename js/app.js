@@ -42,14 +42,13 @@
     // business-type pages: second menu row on desktop, listed in the drawer on mobile
     const catItems = [
       ["restaurant-neon-signs.html", "Restaurant & Cafe"],
-      ["shop-bar-neon-signs.html", "Shop"],
-      ["business-logo-neon-signs.html", "Business Logo"],
       ["salon-neon-signs.html", "Salon & Beauty"],
       ["gym-neon-signs.html", "Gym & Fitness"],
       ["wedding-neon-signs-delhi.html", "Wedding"],
       ["birthday-neon-signs.html", "Birthday"],
       ["bedroom-neon-signs.html", "Bedroom"],
       ["name-neon-signs.html", "Name Signs"],
+      ["spiritual-neon-signs.html", "Spiritual"],
     ];
     const catHtml = catItems
       .map(([href, label]) => `<a href="${href}"${page === href ? ' aria-current="page"' : ""}>${esc(label)}</a>`)
@@ -168,7 +167,6 @@
                   <li><a href="neon-sign-templates.html">Neon Sign Templates</a></li>
                   <li><a href="restaurant-neon-signs.html">Restaurant, Cafe &amp; Bar Signs</a></li>
                   <li><a href="name-neon-signs.html">Name Neon Signs</a></li>
-                  <li><a href="shop-bar-neon-signs.html">Shop &amp; Bar Signs</a></li>
                   <li><a href="birthday-neon-signs.html">Birthday &amp; Party Signs</a></li>
                   <li><a href="salon-neon-signs.html">Salon &amp; Beauty Signs</a></li>
                   <li><a href="gym-neon-signs.html">Gym &amp; Fitness Signs</a></li>
@@ -264,7 +262,10 @@
   }
 
   function productCardHtml(p) {
-    const msg = `Hi ${C.brand}, I want to order "${p.name}" (${p.size}, ${p.color}) listed at ${rupees(p.price)}. Please share delivery & mockup details.`;
+    const priceLabel = p.price ? rupees(p.price) : "Made to order";
+    const msg = p.price
+      ? `Hi ${C.brand}, I want to order "${p.name}" (${p.size}, ${p.color}) listed at ${rupees(p.price)}. Please share delivery & mockup details.`
+      : `Hi ${C.brand}, I am interested in "${p.name}" (${p.size}, ${p.color}). Please share price, delivery & mockup details.`;
     return `
       <article class="product-card">
         <div class="product-media">
@@ -275,9 +276,9 @@
           <h3><a href="${esc(p.page)}">${esc(p.name)}</a></h3>
           <div class="product-meta">${esc(p.size)} · ${esc(p.color)}</div>
           <p class="product-desc">${esc(p.description)}</p>
-          <div class="product-price">${rupees(p.price)}</div>
+          <div class="product-price">${priceLabel}</div>
           <div class="product-actions">
-            <a class="btn btn-whatsapp btn-xs" href="${waUrl(msg)}" target="_blank" rel="noopener">Order WhatsApp</a>
+            <a class="btn btn-whatsapp btn-xs" href="${waUrl(msg)}" target="_blank" rel="noopener">${p.price ? "Order WhatsApp" : "Request Quote"}</a>
             <a class="btn btn-outline btn-xs" href="${designLinkForProduct(p)}">Customize</a>
           </div>
         </div>
@@ -357,8 +358,8 @@
         return matchCat && matchText;
       });
 
-      if (sort === "low-high") list.sort((a, b) => a.price - b.price);
-      else if (sort === "high-low") list.sort((a, b) => b.price - a.price);
+      if (sort === "low-high") list.sort((a, b) => (a.price || Infinity) - (b.price || Infinity));
+      else if (sort === "high-low") list.sort((a, b) => (b.price || 0) - (a.price || 0));
       else if (sort === "az") list.sort((a, b) => a.name.localeCompare(b.name));
 
       const more = document.getElementById("shop-cat-links");

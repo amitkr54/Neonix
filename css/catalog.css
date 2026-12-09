@@ -1,5 +1,5 @@
 /* Category and product pages (v1.9.40). Same look as the Spiritual pages. */
-.sp-hero{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:22px;background:linear-gradient(110deg,rgba(5,5,9,.96),rgba(5,5,9,.58)),url('images/spiritual/ganesha-living-room.jpg') center 43%/cover;min-height:390px;display:flex;align-items:center;margin:1.4rem 0 2.2rem}
+.sp-hero{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:22px;background:linear-gradient(110deg,rgba(5,5,9,.96),rgba(5,5,9,.58)),url('images/spiritual/om-namah-shivaya-meditation.jpg') center 43%/cover;min-height:390px;display:flex;align-items:center;margin:1.4rem 0 2.2rem}
     .sp-hero-copy{max-width:680px;padding:clamp(1.5rem,5vw,3.8rem)}
     .sp-kicker{color:var(--gold);font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
     .sp-hero h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;margin:.7rem 0 1rem;max-width:640px}

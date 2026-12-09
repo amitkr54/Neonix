@@ -27,14 +27,13 @@ NAV = [
 ]
 CATS = [
     ("restaurant-neon-signs.html", "Restaurant & Cafe"),
-    ("shop-bar-neon-signs.html", "Shop"),
-    ("business-logo-neon-signs.html", "Business Logo"),
     ("salon-neon-signs.html", "Salon & Beauty"),
     ("gym-neon-signs.html", "Gym & Fitness"),
     ("wedding-neon-signs-delhi.html", "Wedding"),
     ("birthday-neon-signs.html", "Birthday"),
     ("bedroom-neon-signs.html", "Bedroom"),
     ("name-neon-signs.html", "Name Signs"),
+    ("spiritual-neon-signs.html", "Spiritual"),
 ]
 
 def esc(s: str) -> str:
@@ -134,7 +133,6 @@ def render_footer(cfg: dict) -> str:
                   <li><a href="neon-sign-templates.html">Neon Sign Templates</a></li>
                   <li><a href="restaurant-neon-signs.html">Restaurant, Cafe &amp; Bar Signs</a></li>
                   <li><a href="name-neon-signs.html">Name Neon Signs</a></li>
-                  <li><a href="shop-bar-neon-signs.html">Shop &amp; Bar Signs</a></li>
                   <li><a href="birthday-neon-signs.html">Birthday &amp; Party Signs</a></li>
                   <li><a href="salon-neon-signs.html">Salon &amp; Beauty Signs</a></li>
                   <li><a href="gym-neon-signs.html">Gym &amp; Fitness Signs</a></li>
