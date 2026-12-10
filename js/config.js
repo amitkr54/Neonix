@@ -34,7 +34,8 @@ window.NEON_CONFIG = {
   dispatchTime: "1–2 working days fabrication + Free insured courier delivery across India",
   shipping: "Free Pan-India Delivery",
   shippingFee: 0,
-  razorpayKeyId: "", // Paste your Razorpay Key ID (e.g. rzp_live_...) to enable live UPI/Card/Netbanking checkout
+  paymentGateway: "slice", // "slice" (Cloudflare Pages Function /api/create-payment) or "razorpay"
+  razorpayKeyId: "", // Optional fallback if using Razorpay instead of Slice
   warranty:
     "24-month manufacturer warranty on indoor 12V LED neon signs and power adapters (6-month warranty on IP65 outdoor signs)",
   returns:
@@ -43,7 +44,7 @@ window.NEON_CONFIG = {
     "Orders can be cancelled or modified within 12 hours of confirmation, before fabrication begins.",
   lifespan: "50,000+ rated hours on low-voltage 12V flexible LED neon",
   paymentNote:
-    "Pay 100% online via UPI, Cards, or Netbanking (Razorpay), or choose 50% advance online with 50% balance on delivery.",
+    "Pay 100% online via UPI, Cards, or Netbanking (Slice), or choose 50% advance online with 50% balance on delivery.",
 
   // Date-gated promotional banner (only renders when enabled === true AND today is inside [startDate, endDate])
   offer: {

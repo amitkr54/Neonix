@@ -303,7 +303,7 @@
                 <input type="radio" name="pay_mode" value="full" checked />
                 <div>
                   <strong>Pay 100% Online (UPI / Cards / Netbanking)</strong>
-                  <div class="checkout-item-meta">Pay ${rupees(grandTotal)} now via Razorpay (GPay, PhonePe, Paytm, Visa, Mastercard, RuPay).</div>
+                  <div class="checkout-item-meta">Pay ${rupees(grandTotal)} now via Slice (UPI, GPay, PhonePe, Paytm, Cards, Netbanking).</div>
                 </div>
               </label>
               <label class="pay-card">
@@ -406,8 +406,44 @@
             </div>`;
         }
 
-        if (C.razorpayKeyId) {
-          function launchRzp() {
+        if (C.paymentGateway === "slice" || !C.razorpayKeyId) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Connecting to Slice Payment Gateway...";
+          fetch("/api/create-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderRef, amount: payable, customer, items, payMode: mode }),
+          })
+            .then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, d })))
+            .then(({ ok, d }) => {
+              if (ok && d && d.checkoutUrl) {
+                location.href = d.checkoutUrl;
+                return;
+              }
+              if (d && d.unconfigured && !C.razorpayKeyId) {
+                showConfirmation("");
+                return;
+              }
+              if (C.razorpayKeyId) {
+                launchRazorpay();
+              } else {
+                submitBtn.disabled = false;
+                submitBtn.textContent = `Pay ${rupees(payable)} & Place Order`;
+                alert((d && d.error) || "Payment gateway is not configured yet.");
+              }
+            })
+            .catch(() => {
+              if (C.razorpayKeyId) {
+                launchRazorpay();
+              } else {
+                showConfirmation("");
+              }
+            });
+          return;
+        }
+
+        function launchRazorpay() {
+          function openRzp() {
             const rzp = new window.Razorpay({
               key: C.razorpayKeyId,
               amount: payable * 100,
@@ -424,17 +460,34 @@
             rzp.open();
           }
           if (window.Razorpay) {
-            launchRzp();
+            openRzp();
           } else {
             const s = document.createElement("script");
             s.src = "https://checkout.razorpay.com/v1/checkout.js";
-            s.onload = launchRzp;
+            s.onload = openRzp;
             document.head.appendChild(s);
           }
-        } else {
-          showConfirmation("");
         }
+        launchRazorpay();
       });
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("status") === "paid") {
+      const ref = params.get("ref") || "NX-PAID";
+      clear();
+      root.innerHTML = `
+        <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
+          <p class="sp-eyebrow" style="color:var(--green)">Payment Successful</p>
+          <h2>Thank you for your order!</h2>
+          <p>Order Reference: <strong>${esc(ref)}</strong></p>
+          <p class="section-sub" style="margin:0.75rem auto">Our team will share your digital mockup on WhatsApp before fabrication begins.</p>
+          <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
+            <a class="btn btn-whatsapp btn-pill" href="https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent("Hi Neonix, I just completed payment for Order " + ref + ". Please share my digital mockup.")}" target="_blank" rel="noopener">Message on WhatsApp</a>
+            <a class="btn btn-outline btn-pill" href="shop.html">Continue Shopping</a>
+          </div>
+        </div>`;
+      return;
     }
 
     render();
