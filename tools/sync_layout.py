@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 NAV = [
     ("index.html", "Home"),
-    ("design.html", "Custom Neon"),
+    ("custom-neon-sign.html", "Custom Neon"),
     ("shop.html", "Shop All"),
     ("neon-sign-templates.html", "Templates"),
     ("our-work.html", "Our Work"),
@@ -88,10 +88,11 @@ def render_header(page: str, cfg: dict) -> str:
               <button type="button" class="icon-trigger" id="header-search-toggle" aria-label="Search signs" aria-expanded="false" aria-controls="header-search-bar">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
               </button>
-              <a class="icon-trigger" href="shop.html" aria-label="Browse sign catalog">
+              <a class="icon-trigger cart-trigger" href="checkout.html" aria-label="Shopping cart and checkout">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+                <span class="cart-badge" id="cart-count" hidden>0</span>
               </a>
-              <a class="btn btn-primary btn-sm desktop-cta" href="design.html">Design Neon</a>
+              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Neon</a>
             </div>
           </div>
           <nav class="nav-cats" aria-label="Neon signs by type">
@@ -128,7 +129,7 @@ def render_footer(cfg: dict) -> str:
               <div>
                 <h4>Explore</h4>
                 <ul class="footer-links">
-                  <li><a href="design.html">Custom Neon Designer</a></li>
+                  <li><a href="custom-neon-sign.html">Custom Neon Designer</a></li>
                   <li><a href="shop.html">Ready-to-Order Signs</a></li>
                   <li><a href="neon-sign-templates.html">Neon Sign Templates</a></li>
                   <li><a href="restaurant-neon-signs.html">Restaurant, Cafe &amp; Bar Signs</a></li>

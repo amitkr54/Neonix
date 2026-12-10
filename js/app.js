@@ -30,7 +30,7 @@
     const page = currentFile();
     const navItems = [
       ["index.html", "Home"],
-      ["design.html", "Custom Neon"],
+      ["custom-neon-sign.html", "Custom Neon"],
       ["shop.html", "Shop All"],
       ["neon-sign-templates.html", "Templates"],
       ["our-work.html", "Our Work"],
@@ -90,10 +90,11 @@
               <button type="button" class="icon-trigger" id="header-search-toggle" aria-label="Search signs" aria-expanded="false" aria-controls="header-search-bar">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
               </button>
-              <a class="icon-trigger" href="shop.html" aria-label="Browse sign catalog">
+              <a class="icon-trigger cart-trigger" href="checkout.html" aria-label="Shopping cart and checkout">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+                <span class="cart-badge" id="cart-count" hidden>0</span>
               </a>
-              <a class="btn btn-primary btn-sm desktop-cta" href="design.html">Design Neon</a>
+              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Neon</a>
             </div>
           </div>
 
@@ -162,7 +163,7 @@
               <div>
                 <h4>Explore</h4>
                 <ul class="footer-links">
-                  <li><a href="design.html">Custom Neon Designer</a></li>
+                  <li><a href="custom-neon-sign.html">Custom Neon Designer</a></li>
                   <li><a href="shop.html">Ready-to-Order Signs</a></li>
                   <li><a href="neon-sign-templates.html">Neon Sign Templates</a></li>
                   <li><a href="restaurant-neon-signs.html">Restaurant, Cafe &amp; Bar Signs</a></li>
@@ -235,13 +236,13 @@
     if (preset.color) q.set("color", preset.color);
     if (preset.icon) q.set("icon", preset.icon);
     if (preset.size) q.set("size", preset.size);
-    return `design.html?${q.toString()}`;
+    return `custom-neon-sign.html?${q.toString()}`;
   }
 
   function customizerTeaserCardHtml() {
     return `
       <article class="product-card">
-        <a class="product-media" href="design.html">
+        <a class="product-media" href="custom-neon-sign.html">
           <div class="customizer-teaser-stage">
             <span class="teaser-glow">Customise Your Own</span>
             <span class="teaser-input-box">Type here...</span>
@@ -249,12 +250,12 @@
           <span class="product-badge">CUSTOMIZER</span>
         </a>
         <div class="product-body">
-          <h3><a href="design.html">Custom Text Neon Sign</a></h3>
+          <h3><a href="custom-neon-sign.html">Custom Text Neon Sign</a></h3>
           <div class="product-meta">26 fonts · 10 colors</div>
           <p class="product-desc">Type up to 3 lines, pick acrylic backing, and preview live on wall backdrops.</p>
           <div class="product-price">From ${rupees(C.pricing.sizes[0].basePrice)}</div>
           <div class="product-actions">
-            <a class="btn btn-primary btn-xs" href="design.html">Design Now</a>
+            <a class="btn btn-primary btn-xs" href="custom-neon-sign.html">Design Now</a>
             <a class="btn btn-outline btn-xs" href="contact.html">Logo Quote</a>
           </div>
         </div>
@@ -374,7 +375,7 @@
       grid.innerHTML =
         list.length > 0
           ? list.map(productCardHtml).join("")
-          : `<div class="card" style="grid-column:1/-1"><p>No matching signs found. Try clearing your search or <a href="design.html" style="color:var(--cyan);text-decoration:underline">create your own custom neon sign</a>.</p></div>`;
+          : `<div class="card" style="grid-column:1/-1"><p>No matching signs found. Try clearing your search or <a href="custom-neon-sign.html" style="color:var(--cyan);text-decoration:underline">create your own custom neon sign</a>.</p></div>`;
     }
 
     searchEl?.addEventListener("input", renderProducts);
@@ -455,7 +456,7 @@
         track("phone_click", { link_url: href, page: location.pathname });
       } else if (href.startsWith("mailto:")) {
         track("email_click", { link_url: href, page: location.pathname });
-      } else if (href.includes("design.html")) {
+      } else if (href.includes("custom-neon-sign.html")) {
         track("design_click", { link_url: href, page: location.pathname });
       }
     });

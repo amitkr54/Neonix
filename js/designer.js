@@ -836,7 +836,7 @@
     if (sy) q.set("sy", sy);
     const lay = serializeLayout();
     if (lay) q.set("lay", lay);
-    const base = C.domain ? `${C.domain}/design.html` : `${location.origin}${location.pathname}`;
+    const base = C.domain ? `${C.domain}/custom-neon-sign.html` : `${location.origin}${location.pathname}`;
     return `${base}?${q.toString()}`;
   }
 
