@@ -296,6 +296,14 @@
                 ${states.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}
               </select>
             </label>
+            <div class="sp-option">
+              <span>Location Pin (Optional — helps delivery)</span>
+              <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.35rem;flex-wrap:wrap">
+                <input class="input" type="text" id="co-location" placeholder="Paste Google Maps link or tag your location" style="flex:1;min-width:200px" />
+                <button type="button" class="btn btn-outline" id="co-loc-btn" style="white-space:nowrap;padding:0.62rem 0.9rem;font-size:0.86rem">📍 Tag My Location</button>
+              </div>
+              <small id="co-loc-status" class="checkout-item-meta" style="display:block;margin-top:0.25rem"></small>
+            </div>
 
             <h2 style="margin-top:1.5rem">Payment Option</h2>
             <div class="pay-options">
@@ -363,6 +371,39 @@
         })
       );
 
+      const locBtn = document.getElementById("co-loc-btn");
+      const locInput = document.getElementById("co-location");
+      const locStatus = document.getElementById("co-loc-status");
+      if (locBtn && locInput) {
+        locBtn.addEventListener("click", () => {
+          if (!navigator.geolocation) {
+            if (locStatus) locStatus.textContent = "Location is not supported by this browser. You can paste a Google Maps link instead.";
+            return;
+          }
+          locBtn.disabled = true;
+          locBtn.textContent = "Getting location...";
+          if (locStatus) locStatus.textContent = "";
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const lat = pos.coords.latitude.toFixed(6);
+              const lng = pos.coords.longitude.toFixed(6);
+              locInput.value = `https://maps.google.com/?q=${lat},${lng}`;
+              locBtn.disabled = false;
+              locBtn.textContent = "📍 Location Tagged";
+              if (locStatus) locStatus.textContent = `Pinned (${lat}, ${lng}) — ready to send with your order.`;
+            },
+            (err) => {
+              locBtn.disabled = false;
+              locBtn.textContent = "📍 Tag My Location";
+              if (locStatus) locStatus.textContent = err && err.code === 1
+                ? "Location permission denied. You can still paste a Google Maps link."
+                : "Could not detect location. You can paste a Google Maps link.";
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+          );
+        });
+      }
+
       const form = document.getElementById("checkout-form");
       form.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -377,6 +418,7 @@
           city: document.getElementById("co-city").value.trim(),
           pin: document.getElementById("co-pin").value.trim(),
           state: document.getElementById("co-state").value,
+          location: (document.getElementById("co-location")?.value || "").trim(),
         };
 
         function showConfirmation(paymentId) {
@@ -396,10 +438,10 @@
                     : `Paid Online: <strong>${rupees(grandTotal)}</strong>`
                 }
               </p>
-              <p class="section-sub" style="margin:0.75rem auto">Delivery to: ${esc(customer.address)}, ${esc(customer.city)}, ${esc(customer.state)} - ${esc(customer.pin)}</p>
+              <p class="section-sub" style="margin:0.75rem auto">Delivery to: ${esc(customer.address)}, ${esc(customer.city)}, ${esc(customer.state)} - ${esc(customer.pin)}${customer.location ? ` · <a href="${esc(customer.location)}" target="_blank" rel="noopener">Location Pin</a>` : ""}</p>
               <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
                 <a class="btn btn-whatsapp btn-pill" href="https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent(
-                  `Order ${orderRef}${paymentId ? ` (Paid ${paymentId})` : ""}\n${summaryLines}\nTotal: ${rupees(grandTotal)} (${mode === "advance50" ? "50% Advance" : "100% Online"})\nShip to: ${customer.name}, ${customer.phone}, ${customer.address}, ${customer.city}, ${customer.state} - ${customer.pin}`
+                  `Order ${orderRef}${paymentId ? ` (Paid ${paymentId})` : ""}\n${summaryLines}\nTotal: ${rupees(grandTotal)} (${mode === "advance50" ? "50% Advance" : "100% Online"})\nShip to: ${customer.name}, ${customer.phone}, ${customer.address}, ${customer.city}, ${customer.state} - ${customer.pin}${customer.location ? `\nLocation: ${customer.location}` : ""}`
                 )}" target="_blank" rel="noopener">Confirm Mockup on WhatsApp</a>
                 <a class="btn btn-outline btn-pill" href="shop.html">Continue Shopping</a>
               </div>
