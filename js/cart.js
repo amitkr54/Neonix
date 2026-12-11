@@ -125,11 +125,13 @@
         const opt = sizeEl ? sizeEl.options[sizeEl.selectedIndex] : null;
         const rawPrice = opt ? Number(opt.getAttribute("data-price")) : 0;
         const sizeLabel = opt ? opt.text.split(/\s[\u2013-]\s/)[0].trim() : "Medium";
+        const activeSizeBtn = spDetail.querySelector(".pdp-size-option.is-active");
+        const dims = activeSizeBtn ? (activeSizeBtn.getAttribute("data-dimensions") || "").trim() : "";
         return {
           id: (location.pathname.split("/").pop() || "sign").replace(".html", ""),
           name: titleEl ? titleEl.textContent.trim() : "Neonix LED Neon Sign",
           price: rawPrice,
-          size: sizeLabel,
+          size: dims ? `${sizeLabel} (${dims})` : sizeLabel,
           color: colEl ? colEl.value : "As shown",
           customText: customEl ? customEl.value.trim() : "",
           image: imgEl ? imgEl.getAttribute("src") : "",
@@ -422,8 +424,12 @@
         };
 
         function showConfirmation(paymentId) {
+          const baseOrigin = /^https?:/.test(location.origin) ? location.origin : "https://neon.signageworks.in";
           const summaryLines = items
-            .map((it) => `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}`)
+            .map((it) => {
+              const previewUrl = it.image ? new URL(it.image.split("?")[0], baseOrigin + "/").href : "";
+              return `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}${previewUrl ? `\n  Preview: ${previewUrl}` : ""}`;
+            })
             .join("\n");
           clear();
           root.innerHTML = `
