@@ -81,7 +81,7 @@
             </button>
 
             <a class="brand-link" href="index.html" aria-label="${esc(C.brand)} home">
-              <img class="brand-logo-img" src="images/logo-neon.png" alt="${esc(C.brand)}" width="160" height="50" />
+              <img class="brand-logo-img" src="images/neonix-logo.svg" alt="${esc(C.brand)}" width="160" height="50" />
             </a>
 
             <nav class="nav-links" aria-label="Main navigation">${navHtml}</nav>
@@ -94,7 +94,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
                 <span class="cart-badge" id="cart-count" hidden>0</span>
               </a>
-              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Neon</a>
+              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Your Sign</a>
             </div>
           </div>
 
@@ -155,7 +155,7 @@
             <div class="footer-grid">
               <div>
                 <a href="index.html" aria-label="${esc(C.brand)} home" style="display:inline-block">
-                  <img class="brand-logo-img" src="images/logo-neon.png" alt="${esc(C.brand)}" width="150" height="47" />
+                  <img class="brand-logo-img" src="images/neonix-logo.svg" alt="${esc(C.brand)}" width="150" height="47" />
                 </a>
                 <p class="section-sub" style="margin-top:0.65rem">${esc(C.tagline)}</p>
                 <p class="section-sub" style="margin-top:0.45rem;font-size:0.84rem">${esc(C.shipping)}.</p>

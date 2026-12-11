@@ -81,7 +81,7 @@ def render_header(page: str, cfg: dict) -> str:
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="17" y2="18"/></svg>
             </button>
             <a class="brand-link" href="index.html" aria-label="{esc(cfg['brand'])} home">
-              <img class="brand-logo-img" src="images/logo-neon.png" alt="{esc(cfg['brand'])}" width="160" height="50" />
+              <img class="brand-logo-img" src="images/neonix-logo.svg" alt="{esc(cfg['brand'])}" width="160" height="50" />
             </a>
             <nav class="nav-links" aria-label="Main navigation">{nav_html(page)}</nav>
             <div class="nav-actions">
@@ -92,7 +92,7 @@ def render_header(page: str, cfg: dict) -> str:
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
                 <span class="cart-badge" id="cart-count" hidden>0</span>
               </a>
-              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Neon</a>
+              <a class="btn btn-primary btn-sm desktop-cta" href="custom-neon-sign.html">Design Your Sign</a>
             </div>
           </div>
           <nav class="nav-cats" aria-label="Neon signs by type">
@@ -121,7 +121,7 @@ def render_footer(cfg: dict) -> str:
             <div class="footer-grid">
               <div>
                 <a href="index.html" aria-label="{esc(cfg['brand'])} home" style="display:inline-block">
-                  <img class="brand-logo-img" src="images/logo-neon.png" alt="{esc(cfg['brand'])}" width="150" height="47" />
+                  <img class="brand-logo-img" src="images/neonix-logo.svg" alt="{esc(cfg['brand'])}" width="150" height="47" />
                 </a>
                 <p class="section-sub" style="margin-top:0.65rem">{esc(cfg['tagline'])}</p>
                 <p class="section-sub" style="margin-top:0.45rem;font-size:0.84rem">{esc(cfg['shipping'])}.</p>

@@ -114,7 +114,7 @@
     // 1. .sp-detail pages
     const spDetail = document.querySelector(".sp-detail");
     if (spDetail) {
-      const quoteWrap = spDetail.querySelector(".sp-quote");
+      const quoteWrap = spDetail.querySelector("[data-cart-actions]") || spDetail.querySelector(".sp-quote");
       const titleEl = spDetail.querySelector("h1");
       const imgEl = spDetail.querySelector(".sp-detail-img");
       const sizeEl = document.getElementById("sp-size");
@@ -124,7 +124,7 @@
       function readSpSelection() {
         const opt = sizeEl ? sizeEl.options[sizeEl.selectedIndex] : null;
         const rawPrice = opt ? Number(opt.getAttribute("data-price")) : 0;
-        const sizeLabel = opt ? opt.text.split(" \u2013 ")[0].trim() : "Medium";
+        const sizeLabel = opt ? opt.text.split(/\s[\u2013-]\s/)[0].trim() : "Medium";
         return {
           id: (location.pathname.split("/").pop() || "sign").replace(".html", ""),
           name: titleEl ? titleEl.textContent.trim() : "Neonix LED Neon Sign",
@@ -148,8 +148,8 @@
         buyBtn.className = "btn btn-cyan btn-pill js-buy-now";
         buyBtn.textContent = "Buy Now";
 
-        quoteWrap.prepend(buyBtn);
-        quoteWrap.prepend(addBtn);
+        quoteWrap.append(addBtn);
+        quoteWrap.append(buyBtn);
 
         function syncDisabled() {
           const sel = readSpSelection();
