@@ -200,6 +200,7 @@ window.NEON_CONFIG = {
     { id: "sub", name: "Sub Sandwich", file: "sub.png" },
     { id: "milkshake", name: "Milkshake", file: "milkshake.png" },
     { id: "fries", name: "French Fries", file: "fries.png" },
+    { id: "soda", name: "Soda Cup", file: "soda.png" },
     { id: "salad", name: "Salad Bowl", file: "salad.png" },
     { id: "combo-burger-fries", name: "Burger + Fries", file: "combo-burger-fries.png", items: 2, widthIn: 11 },
     { id: "combo-burger-shake", name: "Burger + Milkshake", file: "combo-burger-shake.png", items: 2, widthIn: 11 },

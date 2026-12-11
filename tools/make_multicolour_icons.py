@@ -80,10 +80,6 @@ def below(threshold: float):
 
 MULTI = {
     # ---- individual food / cafe icons -------------------------------------
-    "burger": {
-        "base": ORANGE,
-        "components": {2: GREEN, 3: YELLOW, 4: YELLOW, 5: YELLOW},
-    },
     "pizza": {
         "base": ORANGE,
         "components": {1: RED, 2: RED, 3: RED},
@@ -154,16 +150,6 @@ MULTI = {
                     (lambda x, y: 0.28 <= y < 0.43, PINK),
                     (above(0.43), LIGHT_BLUE),
                 ],
-            },
-        ],
-    },
-    "fries": {
-        "base": YELLOW,
-        "components": {1: ORANGE},
-        "regions": [
-            {
-                "components": [0],
-                "rules": [(below(0.53), YELLOW), (above(0.53), ORANGE)],
             },
         ],
     },
