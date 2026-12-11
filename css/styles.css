@@ -1142,19 +1142,6 @@ button { cursor: pointer; }
 .icon-btn img { max-height: 30px; width: auto; max-width: 100%; }
 .icon-btn.icon-wide { grid-column: span 2; }
 .icon-btn.active { border-color: var(--purple); background: rgba(132, 20, 255, 0.22); color: #ffffff; }
-.icon-btn.icon-multi { position: relative; }
-.icon-btn.icon-multi::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #FFEE01 0%, #E80A80 52%, #63C0D3 100%);
-  box-shadow: 0 0 5px rgba(255, 255, 255, 0.45);
-  pointer-events: none;
-}
 
 .size-cards {
   display: grid;
