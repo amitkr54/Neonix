@@ -200,29 +200,34 @@
     updateSizeTag();
     const cur = activeColour();
     if (cur) showNeonImage(cur.dataset.value);
-    else if (HIDE_COLOUR_OPTIONS) showNeonImage(FIXED_COLOUR);
+    else if (HIDE_COLOUR_OPTIONS) showNeonImage(activeNeonLabel);
   }
 
   // ---- Real neon-colour previews -------------------------------------------
   // For every palette colour we look for "<product-image>-<slug>.jpg" next to the
   // main photo (e.g. sweet-dreams-neon-sign-pink.jpg). When those files exist the
   // main window, the view thumbnails and the colour strip all show the sign lit in
-  // that colour. If they don't exist (other products), the old colour wash is used.
+  // that colour. If they don't exist, we fall back to size-only "<name>-small|large.jpg".
+  const ORIG_COLOUR = "__orig__";
+  let activeNeonLabel = FIXED_COLOUR;
   const mainImg = $(".pdp-main-img", product);
   const gallery = $(".pdp-gallery", product);
   const slugOf = (label) => String(label).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const baseSrc = mainImg ? (mainImg.getAttribute("src") || "") : "";
-  const neonThumb = (label) => baseSrc.replace(/\.(jpe?g|png|webp)$/i, "-" + slugOf(label) + "-thumb.$1");
-  const neonSrc = (label) => baseSrc.replace(/\.(jpe?g|png|webp)$/i, "-" + slugOf(label) + ".$1");
+  const withSuffix = (suffix) => baseSrc.replace(/\.(jpe?g|png|webp)(\?.*)?$/i, (_, ext, qs) => suffix + "." + ext + (qs || ""));
+  const neonThumb = (label) => withSuffix("-" + slugOf(label) + "-thumb");
+  const neonSrc = (label) => label === ORIG_COLOUR ? baseSrc : withSuffix("-" + slugOf(label));
   const neonReady = {};   // "label|size" -> true when its image loaded
   let neonImagesOn = false;
   const sizeKey = () => {
     const v = (activeSize() && activeSize().dataset.value) || "medium";
     return v === "small" || v === "large" ? v : "medium";   // custom -> medium picture
   };
-  // medium = "<name>-<colour>.jpg", small/large = "<name>-<colour>-small|large.jpg"
-  const neonSrcSized = (label, size) => size === "medium" ? neonSrc(label)
-    : baseSrc.replace(/\.(jpe?g|png|webp)$/i, "-" + slugOf(label) + "-" + size + ".$1");
+  // medium = "<name>-<colour>.jpg" (or original), small/large = "<name>-<colour>-small|large.jpg" (or "<name>-small|large.jpg")
+  const neonSrcSized = (label, size) => {
+    if (label === ORIG_COLOUR) return size === "medium" ? baseSrc : withSuffix("-" + size);
+    return size === "medium" ? neonSrc(label) : withSuffix("-" + slugOf(label) + "-" + size);
+  };
 
   function loadNeonImage(label, size) {
     size = size || "medium";
@@ -265,7 +270,9 @@
         mainImg.classList.add("is-swapping");
         window.setTimeout(() => {
           mainImg.setAttribute("src", src);
-          mainImg.alt = title + " in " + label + " neon, " + use + " size";
+          mainImg.alt = label === ORIG_COLOUR
+            ? title + ", " + use + " size"
+            : title + " in " + label + " neon, " + use + " size";
           $$(".pdp-thumb img", product).forEach((img) => img.setAttribute("src", neonSrc(label)));
           mainImg.classList.remove("is-swapping");
         }, 120);
@@ -288,14 +295,24 @@
 
   function buildNeonStrip() {
     if (HIDE_COLOUR_OPTIONS) {
-      // no colour slider: always show the full sign (hide zoomed thumbs) and use default-colour photos if present
+      // no colour slider: always show the full sign (hide zoomed thumbs) and use default-colour or size-only photos if present
       if (!gallery || !baseSrc) return;
       gallery.classList.add("has-neon-images");
       updateSizeTag();
       loadNeonImage(FIXED_COLOUR, "medium").then((ok) => {
-        if (!ok) return;                       // product has no preview photos: keep original full photo
-        neonImagesOn = true;
-        showNeonImage(FIXED_COLOUR);
+        if (ok) {
+          activeNeonLabel = FIXED_COLOUR;
+          neonImagesOn = true;
+          showNeonImage(FIXED_COLOUR);
+          return;
+        }
+        loadNeonImage(ORIG_COLOUR, "small").then((hasSizeOnly) => {
+          if (!hasSizeOnly) return;
+          activeNeonLabel = ORIG_COLOUR;
+          neonReady[ORIG_COLOUR + "|medium"] = true;
+          neonImagesOn = true;
+          showNeonImage(ORIG_COLOUR);
+        });
       });
       return;
     }
