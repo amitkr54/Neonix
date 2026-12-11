@@ -80,10 +80,6 @@ def below(threshold: float):
 
 MULTI = {
     # ---- individual food / cafe icons -------------------------------------
-    "pizza": {
-        "base": ORANGE,
-        "components": {1: RED, 2: RED, 3: RED},
-    },
     "beer": {
         "base": ORANGE,
         "components": {1: YELLOW, 2: YELLOW},
@@ -426,7 +422,7 @@ def data_uri(img: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-PRESET_MULTI = {"fries", "burger", "soda"}
+PRESET_MULTI = {"fries", "burger", "soda", "pizza"}
 
 
 def main() -> None:

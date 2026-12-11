@@ -180,7 +180,7 @@ window.NEON_CONFIG = {
     { id: "star", name: "Star", file: "star.png" },
     { id: "crown", name: "Crown", file: "crown.png" },
     { id: "hash", name: "Hashtag #", file: "hash.png" },
-    { id: "pizza", name: "Pizza Slice", file: "pizza.png" },
+    { id: "pizza", name: "Pizza", file: "pizza.png" },
     { id: "burger", name: "Burger", file: "burger.png" },
     { id: "coffee", name: "Coffee Cup", file: "coffee.png" },
     { id: "fork-knife", name: "Fork & Knife", file: "fork-knife.png" },
