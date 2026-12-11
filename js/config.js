@@ -168,7 +168,7 @@ window.NEON_CONFIG = {
     { id: "purple", name: "Purple", r: 131, g: 80, b: 152, hex: "#835098" },
     { id: "orange", name: "Orange", r: 239, g: 122, b: 30, hex: "#EF7A1E" },
     { id: "ice-blue", name: "Light Blue", r: 99, g: 192, b: 211, hex: "#63C0D3" },
-    { id: "warm-white", name: "Warm White", r: 239, g: 224, b: 202, hex: "#EFE0CA" },
+    { id: "warm-white", name: "Warm White", r: 255, g: 204, b: 122, hex: "#FFCC7A" },
     { id: "red", name: "Red", r: 227, g: 30, b: 35, hex: "#E31E23" },
     { id: "yellow", name: "Yellow", r: 255, g: 238, b: 1, hex: "#FFEE01" },
   ],
