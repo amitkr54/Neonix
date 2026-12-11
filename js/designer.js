@@ -1409,11 +1409,11 @@
       // v1.9.4: tighter inner glow so the bright core no longer reads thicker than the real tube
       // (matches the crisp white-core look of Neon Mantra). Visual-only.
       const glowPasses = [
-        [38, 0.16],
-        [24, 0.26],
-        [14, 0.42],
-        [7, 0.60],
-        [3, 0.40],
+        [42, 0.22],
+        [24, 0.36],
+        [13, 0.55],
+        [6, 0.78],
+        [2.5, 0.60],
       ];
       glowPasses.slice(fast ? 1 : 0).forEach(([blur, alpha]) => {
         ctx.fillStyle = "#ffffff";
@@ -1422,9 +1422,24 @@
       ctx.shadowColor = "transparent";
       ctx.shadowBlur = 0;
       ctx.shadowOffsetX = 0;
+
+      // Full-glyph coloured tube layer so the neon colour stays rich (like the Text Preview reference)
+      items.forEach((it) => {
+        if (it.kind === "icon" && it.multi && it.layers && it.layers.length) {
+          it.layers.forEach((layer) => drawIconLayer(it, layer, 0));
+        } else if (it.kind === "icon") {
+          const itemColor = colorForItem(it, color);
+          const sil = silhouette(it, `rgb(${itemColor.r},${itemColor.g},${itemColor.b})`);
+          ctx.drawImage(sil, it.cx - it.w / 2, it.cy - it.h / 2, it.w, it.h);
+        } else {
+          const itemColor = colorForItem(it, color);
+          ctx.fillStyle = `rgb(${itemColor.r},${itemColor.g},${itemColor.b})`;
+          drawFill(it, 0);
+        }
+      });
+
       ctx.fillStyle = "#ffffff";
-      // v1.9.4: white tube core, eroded a little (pixel erosion of the filled glyph mask, so overlapping
-      // contours never show internal lines). Visual-only; glow above is drawn from the full glyph.
+      // Softened white-hot tube core over the coloured tube
       if (erode) {
         const mk = (id) => {
           const c = tubeCanvases;
@@ -1470,10 +1485,21 @@
         }
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 0.48;
         ctx.drawImage(coreCv, 0, 0);
         ctx.restore();
       } else {
-        items.forEach(drawFill);
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        items.forEach((it) => {
+          if (it.kind === "icon") {
+            const sil = silhouette(it, "#ffffff");
+            ctx.drawImage(sil, it.cx - it.w / 2, it.cy - it.h / 2, it.w, it.h);
+          } else {
+            drawFill(it, 0);
+          }
+        });
+        ctx.restore();
       }
     } else {
       ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
