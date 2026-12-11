@@ -426,6 +426,9 @@ def data_uri(img: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+PRESET_MULTI = {"fries", "burger", "soda"}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     all_files = sorted(p.stem for p in SRC.glob("*.png"))
@@ -436,6 +439,14 @@ def main() -> None:
         if name in MULTI:
             composite, colours = paint_icon(name, MULTI[name])
             composite.save(OUT / f"{name}.png", optimize=True)
+            multi[f"{name}.png"] = {
+                "src": data_uri(composite),
+                "colors": ["#%02X%02X%02X" % c for c in colours],
+            }
+        elif name in PRESET_MULTI and (OUT / f"{name}.png").exists():
+            composite = Image.open(OUT / f"{name}.png").convert("RGBA")
+            px = composite.getdata()
+            colours = sorted({(r, g, b) for (r, g, b, a) in px if a > 0})
             multi[f"{name}.png"] = {
                 "src": data_uri(composite),
                 "colors": ["#%02X%02X%02X" % c for c in colours],
