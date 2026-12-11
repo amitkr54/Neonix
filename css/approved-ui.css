@@ -40,7 +40,7 @@ body{background:radial-gradient(ellipse at 50% -20%,rgba(81,31,117,.16),transpar
 .nx-style-card span{font-size:.84rem;padding:2.1rem .55rem .7rem;background:linear-gradient(180deg,transparent,rgba(5,5,10,.96))}
 .nx-style-card:hover{border-color:var(--pink);box-shadow:0 0 22px rgba(255,22,143,.25)}
 .nx-studio{grid-template-columns:.9fr 1.2fr .8fr;gap:1.1rem;padding:1.35rem 1.5rem;border-radius:18px;background:linear-gradient(115deg,#141521,#10121b 55%,#171322);border-color:rgba(255,255,255,.14);box-shadow:0 14px 34px rgba(0,0,0,.3)}
-.nx-studio-preview{min-height:150px;border:0;border-radius:12px;background:linear-gradient(90deg,rgba(4,5,10,.78),rgba(4,5,10,.18)),url('../images/walls/hero-banner.jpg') center/cover}
+.nx-studio-preview{min-height:150px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:radial-gradient(circle at 50% 42%,rgba(255,46,196,.08),#080910 74%);padding:1rem}
 .nx-studio-glow{font-size:clamp(2rem,3.5vw,3.1rem);color:#00d9ff;text-shadow:0 0 10px #00d9ff,0 0 25px rgba(0,217,255,.65)}
 .nx-studio-input{border-radius:10px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
 .nx-swatch{width:23px;height:23px}.nx-font-pill{border-radius:999px}.nx-font-pill.active,.nx-font-pill[aria-pressed=true]{border-color:var(--pink);color:#ff55b2;box-shadow:0 0 12px rgba(255,22,143,.18)}
