@@ -34,7 +34,7 @@
 
   const state = {
     text: "Your Text",
-    fontId: C.fonts[0].id,
+    fontId: (C.fonts.find((f) => f.id === "Harmonia") || C.fonts[0]).id,
     colorId: C.colors[0].id, // default colour for all items
     itemColors: {}, // optional per-line / icon colour overrides
     iconId: "",
