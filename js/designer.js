@@ -429,6 +429,50 @@
     layers.sort((a, b) => b.count - a.count);
     return layers;
   }
+  function trimIconCanvas(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return img;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext("2d");
+    g.drawImage(img, 0, 0);
+    let data;
+    try {
+      data = g.getImageData(0, 0, w, h).data;
+    } catch (_) {
+      return img;
+    }
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      const row = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (data[row + x * 4 + 3] > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return img;
+    const pad = 6;
+    const x0 = Math.max(0, minX - pad);
+    const y0 = Math.max(0, minY - pad);
+    const cw = Math.min(w - x0, maxX - minX + 1 + pad * 2);
+    const ch = Math.min(h - y0, maxY - minY + 1 + pad * 2);
+    if (cw >= w - 4 && ch >= h - 4) return img;
+    const out = document.createElement("canvas");
+    out.width = cw;
+    out.height = ch;
+    out.getContext("2d").drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch);
+    out.naturalWidth = cw;
+    out.naturalHeight = ch;
+    out.src = img.src;
+    return out;
+  }
+
   function getIcon(icon) {
     if (!icon || !icon.file) return null;
     let c = iconCache[icon.file];
@@ -436,6 +480,7 @@
       const multi = iconMultiData(icon.file);
       c = { img: new Image(), ready: false, multi: !!multi, layers: [] };
       c.img.onload = () => {
+        c.img = trimIconCanvas(c.img);
         if (multi) c.layers = extractIconLayers(c.img, multi.colors || []);
         c.ready = true;
         renderPreview();
