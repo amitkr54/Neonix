@@ -1736,20 +1736,50 @@
         queueFrame();
         return;
       }
-      // Delete / Backspace removes the selected icon (ignored while typing in a field)
-      if ((e.key === "Delete" || e.key === "Backspace") && state.sel === "icon" && state.iconId) {
+      // Delete / Backspace removes the selected icon or text line (ignored while typing in a field)
+      if ((e.key === "Delete" || e.key === "Backspace") && state.sel) {
         const t = e.target;
         const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
         if (!typing) {
-          e.preventDefault();
-          state.iconId = "";
-          delete state.layout.icon;
-          state.sel = null;
-          renderOptionButtons();
-          renderColorControls();
-          renderPreview();
-          setTimeout(pushHistory, 0);
-          return;
+          if (state.sel === "icon" && state.iconId) {
+            e.preventDefault();
+            state.iconId = "";
+            delete state.layout.icon;
+            state.sel = null;
+            renderOptionButtons();
+            renderColorControls();
+            renderPreview();
+            setTimeout(pushHistory, 0);
+            return;
+          }
+          const lineMatch = /^l(\d+)$/.exec(state.sel);
+          if (lineMatch) {
+            e.preventDefault();
+            const idx = Number(lineMatch[1]);
+            const lines = String(state.text || "").split("\n");
+            if (idx >= 0 && idx < lines.length) {
+              lines.splice(idx, 1);
+              state.text = lines.join("\n");
+              const textEl = $("neon-text");
+              if (textEl) textEl.value = state.text;
+              // Shift per-line layout, stretch, and colour overrides down by 1
+              for (let k = idx; k < lines.length; k++) {
+                const curK = "l" + k, nxtK = "l" + (k + 1);
+                if (state.layout[nxtK]) state.layout[curK] = state.layout[nxtK]; else delete state.layout[curK];
+                if (state.stretch[nxtK]) state.stretch[curK] = state.stretch[nxtK]; else delete state.stretch[curK];
+                if (state.itemColors[nxtK]) state.itemColors[curK] = state.itemColors[nxtK]; else delete state.itemColors[curK];
+              }
+              const lastK = "l" + lines.length;
+              delete state.layout[lastK];
+              delete state.stretch[lastK];
+              delete state.itemColors[lastK];
+              state.sel = null;
+              renderColorControls();
+              renderPreview();
+              setTimeout(pushHistory, 0);
+              return;
+            }
+          }
         }
       }
       if (e.key === "Escape" && state.sel) {
