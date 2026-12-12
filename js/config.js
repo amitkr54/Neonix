@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.45";
+window.NEONIX_VERSION = "1.9.46";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.45",
+  version: "1.9.46",
   brand: "Neonix",
   shortBrand: "Neonix",
   domain: "https://neon.signageworks.in",
@@ -116,7 +116,7 @@ window.NEON_CONFIG = {
     // Hybrid pricing: sign price = the HIGHER of
     //   A) basePrice + characters x perChar   (per size, spaces not counted)
     //   B) width x height (each rounded UP to next 0.5 ft, min 1 ft) x sqFtRate   (internal billing only, no minimum)
-    sqFtRate: 1500,
+    sqFtRate: 1200,
     // Workshop rules for the smallest size each icon can be bent (used with js/icon-limits.js).
     // Check these against your neon flex data sheet and change them if your workshop differs.
     iconMake: {

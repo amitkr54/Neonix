@@ -19,7 +19,6 @@ NAV = [
     ("index.html", "Home"),
     ("custom-neon-sign.html", "Custom Neon"),
     ("shop.html", "Shop All"),
-    ("neon-sign-templates.html", "Templates"),
     ("our-work.html", "Our Work"),
     ("about.html", "About"),
     ("faq.html", "FAQ"),
@@ -131,7 +130,6 @@ def render_footer(cfg: dict) -> str:
                 <ul class="footer-links">
                   <li><a href="custom-neon-sign.html">Custom Neon Designer</a></li>
                   <li><a href="shop.html">Ready-to-Order Signs</a></li>
-                  <li><a href="neon-sign-templates.html">Neon Sign Templates</a></li>
                   <li><a href="restaurant-neon-signs.html">Restaurant, Cafe &amp; Bar Signs</a></li>
                   <li><a href="name-neon-signs.html">Name Neon Signs</a></li>
                   <li><a href="birthday-neon-signs.html">Birthday &amp; Party Signs</a></li>
