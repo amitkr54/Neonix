@@ -333,6 +333,10 @@
               <span data-cfg="shipping">Free delivery across Delhi NCR by Porter</span> · <span data-cfg="deliveryTime">2–3 business days</span>.
               Have a custom logo file? Attach it directly in WhatsApp after clicking below.
             </p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-bottom:0.65rem">
+              <button type="button" id="designer-add-cart" class="btn btn-primary btn-pill">Add to Cart</button>
+              <button type="button" id="designer-buy-now" class="btn btn-cyan btn-pill">Buy Now</button>
+            </div>
             <a id="wa-order-btn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener">Order on WhatsApp</a>
             <button type="button" id="copy-link-btn" class="btn btn-outline btn-sm">Copy Shareable Design Link</button>
             <div class="export-row">
@@ -353,7 +357,10 @@
       <small>Estimated total</small>
       <strong id="mobile-total">₹0</strong>
     </div>
-    <a id="mobile-wa-btn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener">Order on WhatsApp</a>
+    <div style="display:flex;gap:0.5rem;align-items:center">
+      <button type="button" id="mobile-buy-btn" class="btn btn-cyan btn-pill" style="padding:0.62rem 0.9rem;font-size:0.86rem">Buy Now</button>
+      <a id="mobile-wa-btn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    </div>
   </div>
 
   <div id="site-footer">

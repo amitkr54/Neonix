@@ -2635,6 +2635,51 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
     $("export-svg-btn")?.addEventListener("click", () => exportFactory("svg"));
     $("export-dxf-btn")?.addEventListener("click", () => exportFactory("dxf"));
     $("export-pdf-btn")?.addEventListener("click", () => exportFactory("pdf"));
+    const buildCartItem = () => {
+      const m = calcMetrics();
+      const items = curItems && curItems.length ? curItems : layoutItems();
+      const dims = boardDims(items);
+      const font = byId(C.fonts, state.fontId);
+      const color = byId(C.colors, state.colorId);
+      const icon = state.iconId ? byId(C.icons, state.iconId) : null;
+      const textPart = m.lines.filter((l) => l.trim()).join(" / ");
+      const customText = [textPart || (icon ? icon.name : "Custom Sign"), font.label, icon && icon.id ? `+ ${icon.name}` : ""]
+        .filter(Boolean)
+        .join(" · ");
+      const relUrl = (() => {
+        try {
+          const u = new URL(shareUrl());
+          return (u.pathname.split("/").pop() || "custom-neon-sign.html") + u.search;
+        } catch {
+          return "custom-neon-sign.html";
+        }
+      })();
+      return {
+        id: "custom-neon-" + (state.fontId || "design") + "-" + (state.sizeId || "small"),
+        name: "Custom LED Neon Sign",
+        price: Math.max(0, Math.round(m.total)),
+        size: `${m.size.label} (${dims.widthIn}" × ${dims.heightIn}")`,
+        color: color.name,
+        customText,
+        image: "images/logo-neon-og.jpg",
+        url: relUrl,
+        qty: 1,
+      };
+    };
+    $("designer-add-cart")?.addEventListener("click", () => {
+      const item = buildCartItem();
+      if (!item.price || !window.NEONIX_CART) return;
+      window.NEONIX_CART.addItem(item);
+      if (statusEl) statusEl.textContent = "Added your custom neon sign to cart.";
+    });
+    const buyCustomNow = () => {
+      const item = buildCartItem();
+      if (!item.price || !window.NEONIX_CART) return;
+      window.NEONIX_CART.addItem(item);
+      location.href = "checkout.html";
+    };
+    $("designer-buy-now")?.addEventListener("click", buyCustomNow);
+    $("mobile-buy-btn")?.addEventListener("click", buyCustomNow);
     copyBtn?.addEventListener("click", async () => {
       const url = shareUrl();
       try {
