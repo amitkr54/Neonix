@@ -1,14 +1,97 @@
 /**
- * Neonix — Shopping Cart & Online Checkout (static-site compatible + Razorpay ready)
+ * Neonix — Shopping Cart & Online Checkout (Cashfree primary, Razorpay optional)
  */
 (function () {
   "use strict";
 
   const STORAGE_KEY = "neonix_cart_v1";
+  const PENDING_ORDER_KEY = "neonix_pending_order_v1";
   const C = window.NEON_CONFIG || {};
 
   function rupees(n) {
     return "\u20B9" + Math.round(Number(n) || 0).toLocaleString("en-IN");
+  }
+
+  function savePendingOrder(order) {
+    try {
+      sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(order));
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
+  function loadPendingOrder() {
+    try {
+      const raw = sessionStorage.getItem(PENDING_ORDER_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearPendingOrder() {
+    try {
+      sessionStorage.removeItem(PENDING_ORDER_KEY);
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
+  function newOrderRef() {
+    const random =
+      window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID().replace(/-/g, "").slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+    return `NX-${Date.now().toString(36).toUpperCase()}-${String(random).toUpperCase()}`;
+  }
+
+  function siteOrigin() {
+    return /^https?:/.test(location.origin)
+      ? location.origin
+      : String(C.domain || "https://neon.signageworks.in").replace(/\/$/, "");
+  }
+
+  function waLink(message) {
+    return `https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent(message)}`;
+  }
+
+  function shipToLine(customer) {
+    const parts = [customer?.address, customer?.city, customer?.state].filter(Boolean);
+    const pin = customer?.pin ? ` - ${customer.pin}` : "";
+    return parts.length ? `${parts.join(", ")}${pin}` : "";
+  }
+
+  function orderSummaryLines(order) {
+    const baseOrigin = siteOrigin();
+    return (Array.isArray(order?.items) ? order.items : [])
+      .map((it) => {
+        const previewUrl = it.image ? new URL(it.image.split("?")[0], baseOrigin + "/").href : "";
+        return `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}${previewUrl ? `\n  Preview: ${previewUrl}` : ""}`;
+      })
+      .join("\n");
+  }
+
+  function orderWhatsAppMessage(order, paymentId, status) {
+    const customer = order?.customer || {};
+    const mode = order?.mode || "full";
+    const total = Number(order?.grandTotal ?? order?.payable ?? 0);
+    const paid = Number(order?.payable ?? total);
+    const balance = mode === "advance50" ? Number(order?.halfBal ?? Math.max(0, total - paid)) : 0;
+    const summary = orderSummaryLines(order);
+    const shipLine = shipToLine(customer);
+    const lines = [];
+
+    lines.push(
+      `Order ${order?.orderRef || ""}${paymentId ? ` (Payment ${paymentId})` : ""}${status ? ` - ${status}` : ""}`
+    );
+    if (summary) lines.push(summary);
+    lines.push(`Total: ${rupees(total)} (${mode === "advance50" ? "50% advance" : "100% online"})`);
+    lines.push(`Paid now: ${rupees(paid)}`);
+    if (mode === "advance50") lines.push(`Balance on delivery: ${rupees(balance)}`);
+    if (shipLine) lines.push(`Ship to: ${[customer.name, customer.phone, shipLine].filter(Boolean).join(", ")}`);
+    if (customer.location) lines.push(`Location: ${customer.location}`);
+    return lines.join("\n");
   }
 
   function esc(str) {
@@ -239,6 +322,7 @@
       const total = subtotal();
       const shipping = Number(C.shippingFee) || 0;
       const grandTotal = total + shipping;
+      const gatewayLabel = C.paymentGateway === "razorpay" && C.razorpayKeyId ? "Razorpay" : "Cashfree";
 
       if (!items.length) {
         root.innerHTML = `
@@ -284,7 +368,7 @@
           <form class="checkout-panel" id="checkout-form">
             <h2 style="margin-top:0">Delivery &amp; Contact Details</h2>
             <div class="grid-2" style="gap:0.9rem">
-              <label class="sp-option">Full Name *<input class="input" type="text" id="co-name" required placeholder="e.g. Aarav Sharma" /></label>
+              <label class="sp-option">Full Name *<input class="input" type="text" id="co-name" required minlength="3" placeholder="e.g. Aarav Sharma" /></label>
               <label class="sp-option">10-Digit Mobile *<input class="input" type="tel" id="co-phone" required pattern="[0-9]{10}" maxlength="10" placeholder="9876543210" /></label>
             </div>
             <label class="sp-option">Email Address *<input class="input" type="email" id="co-email" required placeholder="you@example.com" /></label>
@@ -313,7 +397,7 @@
                 <input type="radio" name="pay_mode" value="full" checked />
                 <div>
                   <strong>Pay 100% Online (UPI / Cards / Netbanking)</strong>
-                  <div class="checkout-item-meta">Pay ${rupees(grandTotal)} now via Slice (UPI, GPay, PhonePe, Paytm, Cards, Netbanking).</div>
+                  <div class="checkout-item-meta">Pay ${rupees(grandTotal)} now via ${gatewayLabel} (UPI, GPay, PhonePe, Paytm, Cards, Netbanking).</div>
                 </div>
               </label>
               <label class="pay-card">
@@ -409,9 +493,10 @@
       const form = document.getElementById("checkout-form");
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+
         const mode = root.querySelector('input[name="pay_mode"]:checked')?.value || "full";
         const payable = mode === "advance50" ? halfAdv : grandTotal;
-        const orderRef = "NX-" + Date.now().toString().slice(-6);
+        const orderRef = newOrderRef();
         const customer = {
           name: document.getElementById("co-name").value.trim(),
           phone: document.getElementById("co-phone").value.trim(),
@@ -422,124 +507,345 @@
           state: document.getElementById("co-state").value,
           location: (document.getElementById("co-location")?.value || "").trim(),
         };
+        const order = {
+          orderRef,
+          customer,
+          items: items.map((item) => ({ ...item })),
+          mode,
+          payable,
+          grandTotal,
+          halfAdv,
+          halfBal,
+          createdAt: new Date().toISOString(),
+        };
 
-        function showConfirmation(paymentId) {
-          const baseOrigin = /^https?:/.test(location.origin) ? location.origin : "https://neon.signageworks.in";
-          const summaryLines = items
-            .map((it) => {
-              const previewUrl = it.image ? new URL(it.image.split("?")[0], baseOrigin + "/").href : "";
-              return `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}${previewUrl ? `\n  Preview: ${previewUrl}` : ""}`;
-            })
-            .join("\n");
-          clear();
-          root.innerHTML = `
-            <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
-              <p class="sp-eyebrow" style="color:var(--green)">Order Received</p>
-              <h2>Thank you, ${esc(customer.name)}!</h2>
-              <p>Order Reference: <strong>${esc(orderRef)}</strong>${paymentId ? ` · Payment ID: <strong>${esc(paymentId)}</strong>` : ""}</p>
-              <p class="section-sub" style="margin:0.75rem auto">
-                Order Total: <strong>${rupees(grandTotal)}</strong> · ${
-                  mode === "advance50"
-                    ? `50% Advance: <strong>${rupees(halfAdv)}</strong> · Balance on Delivery: <strong>${rupees(halfBal)}</strong>`
-                    : `Paid Online: <strong>${rupees(grandTotal)}</strong>`
-                }
-              </p>
-              <p class="section-sub" style="margin:0.75rem auto">Delivery to: ${esc(customer.address)}, ${esc(customer.city)}, ${esc(customer.state)} - ${esc(customer.pin)}${customer.location ? ` · <a href="${esc(customer.location)}" target="_blank" rel="noopener">Location Pin</a>` : ""}</p>
-              <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
-                <a class="btn btn-whatsapp btn-pill" href="https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent(
-                  `Order ${orderRef}${paymentId ? ` (Paid ${paymentId})` : ""}\n${summaryLines}\nTotal: ${rupees(grandTotal)} (${mode === "advance50" ? "50% Advance" : "100% Online"})\nShip to: ${customer.name}, ${customer.phone}, ${customer.address}, ${customer.city}, ${customer.state} - ${customer.pin}${customer.location ? `\nLocation: ${customer.location}` : ""}`
-                )}" target="_blank" rel="noopener">Confirm Mockup on WhatsApp</a>
-                <a class="btn btn-outline btn-pill" href="shop.html">Continue Shopping</a>
-              </div>
-            </div>`;
+        savePendingOrder(order);
+
+        function resetSubmit() {
+          submitBtn.disabled = false;
+          submitBtn.textContent = `Pay ${rupees(payable)} & Place Order`;
         }
 
-        if (C.paymentGateway === "slice" || !C.razorpayKeyId) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = "Connecting to Slice Payment Gateway...";
-          fetch("/api/create-payment", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderRef, amount: payable, customer, items, payMode: mode }),
-          })
-            .then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, d })))
-            .then(({ ok, d }) => {
-              if (ok && d && d.checkoutUrl) {
-                location.href = d.checkoutUrl;
-                return;
-              }
-              if (d && d.unconfigured && !C.razorpayKeyId) {
-                showConfirmation("");
-                return;
-              }
-              if (C.razorpayKeyId) {
-                launchRazorpay();
-              } else {
-                submitBtn.disabled = false;
-                submitBtn.textContent = `Pay ${rupees(payable)} & Place Order`;
-                alert((d && d.error) || "Payment gateway is not configured yet.");
-              }
-            })
-            .catch(() => {
-              if (C.razorpayKeyId) {
-                launchRazorpay();
-              } else {
-                showConfirmation("");
-              }
-            });
-          return;
-        }
-
-        function launchRazorpay() {
+        function launchRazorpay(currentOrder) {
           function openRzp() {
-            const rzp = new window.Razorpay({
-              key: C.razorpayKeyId,
-              amount: payable * 100,
-              currency: "INR",
-              name: C.brand || "Neonix",
-              description: `Order ${orderRef} (${mode === "advance50" ? "50% Advance" : "Full Payment"})`,
-              prefill: { name: customer.name, email: customer.email, contact: "+91" + customer.phone },
-              notes: { order_ref: orderRef, city: customer.city, pin: customer.pin },
-              theme: { color: "#ff2ec4" },
-              handler: function (resp) {
-                showConfirmation(resp.razorpay_payment_id || orderRef);
-              },
-            });
-            rzp.open();
+            try {
+              const rzp = new window.Razorpay({
+                key: C.razorpayKeyId,
+                amount: Math.round(currentOrder.payable * 100),
+                currency: "INR",
+                name: C.brand || "Neonix",
+                description: `Order ${currentOrder.orderRef} (${mode === "advance50" ? "50% Advance" : "Full Payment"})`,
+                prefill: {
+                  name: currentOrder.customer.name,
+                  email: currentOrder.customer.email,
+                  contact: "+91" + currentOrder.customer.phone,
+                },
+                notes: { order_ref: currentOrder.orderRef, city: currentOrder.customer.city, pin: currentOrder.customer.pin },
+                theme: { color: "#ff2ec4" },
+                handler: function (resp) {
+                  renderOrderConfirmation(currentOrder, resp.razorpay_payment_id || "");
+                },
+              });
+              rzp.open();
+            } catch (error) {
+              resetSubmit();
+              alert((error && error.message) || "Could not open Razorpay checkout. Please try again.");
+            }
           }
           if (window.Razorpay) {
             openRzp();
           } else {
-            const s = document.createElement("script");
-            s.src = "https://checkout.razorpay.com/v1/checkout.js";
-            s.onload = openRzp;
-            document.head.appendChild(s);
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.onload = openRzp;
+            script.onerror = () => {
+              resetSubmit();
+              alert("Razorpay checkout could not be loaded. Please check your connection and try again.");
+            };
+            document.head.appendChild(script);
           }
         }
-        launchRazorpay();
+
+        if (C.paymentGateway === "razorpay" && C.razorpayKeyId) {
+          launchRazorpay(order);
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Connecting to Cashfree...";
+
+        function launchCashfree(paymentSessionId, cashfreeMode) {
+          function openCheckout() {
+            const factory = window.Cashfree;
+            if (!factory) {
+              resetSubmit();
+              alert("Cashfree checkout could not be loaded. Please check your connection and try again.");
+              return;
+            }
+
+            try {
+              const cashfree = typeof factory === "function" ? factory({ mode: cashfreeMode === "production" ? "production" : "sandbox" }) : factory;
+              if (!cashfree || typeof cashfree.checkout !== "function") {
+                throw new Error("Cashfree checkout is not available.");
+              }
+              const result = cashfree.checkout({
+                paymentSessionId,
+                redirectTarget: "_self",
+              });
+              if (result && typeof result.catch === "function") {
+                result.catch((error) => {
+                  resetSubmit();
+                  alert((error && error.message) || "Could not open Cashfree checkout. Please try again.");
+                });
+              }
+            } catch (error) {
+              resetSubmit();
+              alert((error && error.message) || "Could not open Cashfree checkout. Please try again.");
+            }
+          }
+
+          if (window.Cashfree) {
+            openCheckout();
+            return;
+          }
+
+          const existing = document.querySelector('script[data-cashfree-sdk="1"]');
+          if (existing) {
+            existing.addEventListener("load", openCheckout, { once: true });
+            existing.addEventListener(
+              "error",
+              () => {
+                resetSubmit();
+                alert("Cashfree checkout could not be loaded. Please check your connection and try again.");
+              },
+              { once: true }
+            );
+            return;
+          }
+
+          const script = document.createElement("script");
+          script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+          script.async = true;
+          script.dataset.cashfreeSdk = "1";
+          script.onload = openCheckout;
+          script.onerror = () => {
+            resetSubmit();
+            alert("Cashfree checkout could not be loaded. Please check your connection and try again.");
+          };
+          document.head.appendChild(script);
+        }
+
+        fetch("/api/create-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ orderRef, amount: payable, customer, items, payMode: mode }),
+        })
+          .then((response) => response.json().then((data) => ({ ok: response.ok, status: response.status, data })))
+          .then(({ ok, data }) => {
+            if (ok && data && data.paymentSessionId) {
+              order.orderRef = data.orderRef || orderRef;
+              savePendingOrder(order);
+              launchCashfree(data.paymentSessionId, data.mode);
+              return;
+            }
+
+            if (data && data.unconfigured) {
+              renderPaymentUnavailable(order, data.error || "Cashfree is not configured.");
+              return;
+            }
+
+            resetSubmit();
+            alert((data && data.error) || "Could not start the payment. Please try again.");
+          })
+          .catch(() => {
+            resetSubmit();
+            alert("Could not reach the payment server. Please check your connection and try again, or order on WhatsApp.");
+          });
       });
+
     }
 
-    const params = new URLSearchParams(location.search);
-    if (params.get("status") === "paid") {
-      const ref = params.get("ref") || "NX-PAID";
-      clear();
-      root.innerHTML = `
-        <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
-          <p class="sp-eyebrow" style="color:var(--green)">Payment Successful</p>
-          <h2>Thank you for your order!</h2>
-          <p>Order Reference: <strong>${esc(ref)}</strong></p>
-          <p class="section-sub" style="margin:0.75rem auto">Our team will share your digital mockup on WhatsApp before fabrication begins.</p>
-          <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
-            <a class="btn btn-whatsapp btn-pill" href="https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent("Hi Neonix, I just completed payment for Order " + ref + ". Please share my digital mockup.")}" target="_blank" rel="noopener">Message on WhatsApp</a>
-            <a class="btn btn-outline btn-pill" href="shop.html">Continue Shopping</a>
-          </div>
-        </div>`;
-      return;
-    }
+      function renderOrderConfirmation(order, paymentId) {
+        const customer = order?.customer || {};
+        const mode = order?.mode || "full";
+        const total = Number(order?.grandTotal ?? order?.payable ?? 0);
+        const payable = Number(order?.payable ?? total);
+        const halfBal = Number(order?.halfBal ?? Math.max(0, total - Math.ceil(total * 0.5)));
+        const shipLine = shipToLine(customer);
+        const locationUrl = /^https?:\/\//i.test(customer.location || "") ? customer.location : "";
 
-    render();
-  }
+        clear();
+        clearPendingOrder();
+
+        root.innerHTML = `
+          <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
+            <p class="sp-eyebrow" style="color:var(--green)">Payment Successful</p>
+            <h2>Thank you${customer.name ? `, ${esc(customer.name)}` : ""}!</h2>
+            <p>Order Reference: <strong>${esc(order?.orderRef || "NX-PAID")}</strong>${paymentId ? ` · Payment ID: <strong>${esc(paymentId)}</strong>` : ""}</p>
+            <p class="section-sub" style="margin:0.75rem auto">
+              Order Total: <strong>${rupees(total)}</strong> · ${
+                mode === "advance50"
+                  ? `50% Advance Paid: <strong>${rupees(payable)}</strong> · Balance on Delivery: <strong>${rupees(halfBal)}</strong>`
+                  : `Paid Online: <strong>${rupees(payable)}</strong>`
+              }
+            </p>
+            ${shipLine ? `<p class="section-sub" style="margin:0.75rem auto">Delivery to: ${esc(shipLine)}${locationUrl ? ` · <a href="${esc(locationUrl)}" target="_blank" rel="noopener">Location Pin</a>` : ""}</p>` : ""}
+            <p class="section-sub" style="margin:0.75rem auto">Our team will share your digital mockup on WhatsApp before fabrication begins.</p>
+            <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
+              <a class="btn btn-whatsapp btn-pill" href="${esc(waLink(orderWhatsAppMessage(order, paymentId, "PAID")))}" target="_blank" rel="noopener">Confirm Mockup on WhatsApp</a>
+              <a class="btn btn-outline btn-pill" href="shop.html">Continue Shopping</a>
+            </div>
+          </div>`;
+      }
+
+      function renderPaymentPending(order, data) {
+        const status = String(data?.orderStatus || "").toUpperCase();
+        const expired = status === "EXPIRED" || status === "TERMINATED" || status === "TERMINATION_REQUESTED";
+        const verifyFailed = Boolean(data && data.ok === false && !data.unconfigured);
+        const title = data?.unconfigured
+          ? "Online Payment Unavailable"
+          : expired
+            ? "Payment Session Expired"
+            : verifyFailed
+              ? "We Could Not Verify the Payment"
+              : "Payment Pending";
+        const message = data?.unconfigured
+          ? "Online payment is not available right now. Your cart is saved. Please send us the order on WhatsApp and we will arrange payment."
+          : expired
+            ? "This payment session is no longer active. Your cart is still saved, so you can start a new payment."
+            : verifyFailed
+              ? "We could not reach Cashfree to confirm the payment. If money was deducted, please send us the order reference on WhatsApp and we will check it."
+              : "We have not received a successful payment for this order yet. If money was deducted, it may take a moment to confirm.";
+
+        root.innerHTML = `
+          <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
+            <p class="sp-eyebrow" style="color:var(--amber, #f5a623)">${esc(title)}</p>
+            <h2>${order?.orderRef ? `Order ${esc(order.orderRef)}` : "Order status"}</h2>
+            <p class="section-sub" style="margin:0.75rem auto">${esc(message)}</p>
+            ${data?.paymentId ? `<p>Payment ID: <strong>${esc(data.paymentId)}</strong> · Status: <strong>${esc(data.paymentStatus || status || "PENDING")}</strong></p>` : ""}
+            <p class="section-sub" style="margin:0.75rem auto">Amount: <strong>${rupees(order?.payable ?? order?.grandTotal ?? data?.orderAmount ?? 0)}</strong></p>
+            <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
+              ${order?.orderRef && !expired && !data?.unconfigured ? `<button type="button" class="btn btn-primary btn-pill" id="co-recheck">Check Payment Status</button>` : ""}
+              <a class="btn btn-whatsapp btn-pill" href="${esc(waLink(orderWhatsAppMessage(order, data?.paymentId || "", status || (order?.orderRef ? "PENDING" : "ORDER NOT FOUND"))))}" target="_blank" rel="noopener">Send Order on WhatsApp</a>
+              <a class="btn btn-outline btn-pill" href="checkout.html">Back to Checkout</a>
+            </div>
+          </div>`;
+
+        const recheck = document.getElementById("co-recheck");
+        if (recheck) {
+          recheck.addEventListener("click", async () => {
+            recheck.disabled = true;
+            recheck.textContent = "Checking...";
+            const result = await verifyPayment(order?.orderRef);
+            if (result && result.paid) {
+              renderOrderConfirmation(order, result.paymentId || "");
+            } else {
+              renderPaymentPending(order, result || { ok: false, error: "Verification failed." });
+            }
+          });
+        }
+      }
+
+      function renderPaymentUnavailable(order, reason) {
+        console.error("Cashfree checkout unavailable:", reason);
+        root.innerHTML = `
+          <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
+            <p class="sp-eyebrow" style="color:var(--amber, #f5a623)">Online Payment Unavailable</p>
+            <h2>${order?.orderRef ? `Order ${esc(order.orderRef)}` : "Order"}</h2>
+            <p class="section-sub" style="margin:0.75rem auto">Online payment could not be started right now. Your cart is saved. You can send the order to us on WhatsApp and we will arrange payment and your mockup.</p>
+            <p class="section-sub" style="margin:0.75rem auto">Payable now: <strong>${rupees(order?.payable ?? order?.grandTotal ?? 0)}</strong></p>
+            <div class="cta-row" style="justify-content:center;margin-top:1.25rem">
+              <a class="btn btn-whatsapp btn-pill" href="${esc(waLink(orderWhatsAppMessage(order, "", "PAYMENT NOT STARTED")))}" target="_blank" rel="noopener">Order on WhatsApp</a>
+              <a class="btn btn-outline btn-pill" href="checkout.html">Back to Checkout</a>
+            </div>
+          </div>`;
+      }
+
+      function showVerifyingPayment(orderRef) {
+        root.innerHTML = `
+          <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
+            <p class="sp-eyebrow" style="color:var(--cyan)">Verifying Payment</p>
+            <h2>Please wait...</h2>
+            <p class="section-sub" style="margin:0.75rem auto">We are confirming Order <strong>${esc(orderRef)}</strong> with Cashfree. Please do not close this page.</p>
+          </div>`;
+      }
+
+      async function verifyPayment(orderId) {
+        if (!orderId) return { ok: false, error: "Missing order reference." };
+
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const response = await fetch(`/api/verify-payment?order_id=${encodeURIComponent(orderId)}`, {
+              headers: { Accept: "application/json" },
+              cache: "no-store",
+            });
+            const data = await response.json();
+            if (
+              data &&
+              (data.paid ||
+                ["EXPIRED", "TERMINATED", "TERMINATION_REQUESTED"].includes(data.orderStatus) ||
+                attempt === 2)
+            ) {
+              return data;
+            }
+          } catch {
+            if (attempt === 2) return { ok: false, error: "Could not verify the payment." };
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+
+        return { ok: false, error: "Could not verify the payment." };
+      }
+
+      function orderFromVerification(orderRef, data) {
+        const amount = Number(data?.orderAmount ?? data?.paymentAmount ?? 0);
+        return {
+          orderRef,
+          customer: {},
+          items: [],
+          mode: "full",
+          grandTotal: amount,
+          payable: Number(data?.paymentAmount ?? amount),
+          halfAdv: amount,
+          halfBal: 0,
+        };
+      }
+
+      const params = new URLSearchParams(location.search);
+      if (params.get("status") === "cashfree_return") {
+        const returnOrderId = params.get("order_id") || params.get("ref") || "";
+        if (!returnOrderId) {
+          renderPaymentPending(
+            { orderRef: "", customer: {}, items: [], mode: "full", grandTotal: 0, payable: 0 },
+            { ok: false, orderStatus: "", error: "Missing order reference." }
+          );
+          return;
+        }
+
+        const pending = loadPendingOrder();
+        const knownOrder = pending && pending.orderRef === returnOrderId ? pending : null;
+
+        showVerifyingPayment(returnOrderId);
+        verifyPayment(returnOrderId)
+          .then((result) => {
+            const finalOrder = knownOrder || orderFromVerification(returnOrderId, result);
+            if (result && result.paid) {
+              renderOrderConfirmation(finalOrder, result.paymentId || "");
+            } else {
+              renderPaymentPending(finalOrder, result || { ok: false, error: "Verification failed." });
+            }
+          })
+          .catch(() => {
+            renderPaymentPending(
+              knownOrder || orderFromVerification(returnOrderId, null),
+              { ok: false, error: "Verification failed." }
+            );
+          });
+        return;
+      }
+
+      render();
+    }
 
   window.NEONIX_CART = { loadCart, addItem, setQty, removeItem, clear, count, subtotal, updateBadge };
 

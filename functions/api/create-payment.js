@@ -1,25 +1,35 @@
 /**
- * Cloudflare Pages Function: /api/create-payment
- * Creates a Slice Payment Gateway order server-side using secret env vars:
- *   - SLICE_API_URL      (e.g. https://api.slice.bank.in/v1/payments/collect)
- *   - SLICE_API_KEY      (Bearer token from Slice Merchant Portal)
- *   - SLICE_MERCHANT_ID  (optional, if required by your Slice account)
+ * Cloudflare Worker API: POST /api/create-payment
+ *
+ * Creates a Cashfree Payment Gateway order server-side and returns the
+ * payment_session_id used by the Cashfree JS SDK on checkout.html.
+ *
+ * Required environment variables:
+ *   CASHFREE_APP_ID, CASHFREE_SECRET_KEY
+ * Optional:
+ *   CASHFREE_ENV ("sandbox" default, or "production")
+ *   CASHFREE_API_VERSION (defaults to 2023-08-01)
  */
-export async function onRequestPost(context) {
-  const { request, env } = context;
+import {
+  cashfreeConfig,
+  cashfreeError,
+  cashfreeFetch,
+  cleanPhone,
+  json,
+  newOrderId,
+  safeOrderId,
+} from "../_lib/cashfree.js";
 
-  const json = (body, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    });
+export async function onRequestPost({ request, env }) {
+  const config = cashfreeConfig(env);
 
-  if (!env.SLICE_API_URL || !env.SLICE_API_KEY) {
+  if (!config.configured) {
     return json(
       {
         ok: false,
         unconfigured: true,
-        error: "SLICE_API_URL and SLICE_API_KEY are not configured in Cloudflare Pages environment variables.",
+        error:
+          "Cashfree is not configured. Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY to the Cloudflare Worker environment.",
       },
       501
     );
@@ -32,59 +42,74 @@ export async function onRequestPost(context) {
     return json({ ok: false, error: "Invalid JSON body." }, 400);
   }
 
-  const amount = Number(payload.amount);
-  const orderRef = String(payload.orderRef || "NX-" + Date.now().toString().slice(-6));
-  const customer = payload.customer || {};
+  const amount = Math.round((Number(payload.amount) || 0) * 100) / 100;
+  const name = String(payload.customer?.name || "").trim().slice(0, 100);
+  const email = String(payload.customer?.email || "").trim().slice(0, 100);
+  const phone = cleanPhone(payload.customer?.phone);
+  const orderRef = safeOrderId(payload.orderRef) || newOrderId();
+  const payMode = String(payload.payMode || "full") === "advance50" ? "advance50" : "full";
 
-  if (!amount || amount <= 0 || !customer.name || !customer.phone) {
-    return json({ ok: false, error: "Missing required order amount or customer details." }, 400);
+  if (!Number.isFinite(amount) || amount < 1 || amount > 1000000) {
+    return json({ ok: false, error: "Please provide a valid order amount." }, 400);
+  }
+  if (name.length < 3) {
+    return json({ ok: false, error: "Please enter your full name." }, 400);
+  }
+  if (phone.length !== 10) {
+    return json({ ok: false, error: "Please enter a valid 10-digit mobile number." }, 400);
   }
 
   const origin = new URL(request.url).origin;
-  const redirectUrl = `${origin}/checkout.html?status=paid&ref=${encodeURIComponent(orderRef)}`;
+  const returnUrl = `${origin}/checkout.html?status=cashfree_return&order_id=${encodeURIComponent(orderRef)}`;
+  const notifyUrl = `${origin}/api/cashfree-webhook`;
 
-  const sliceBody = {
+  const orderBody = {
     order_id: orderRef,
-    amount: Number(amount.toFixed(2)),
-    currency: "INR",
-    customer: {
-      name: String(customer.name),
-      email: String(customer.email || ""),
-      phone: String(customer.phone),
+    order_amount: amount,
+    order_currency: "INR",
+    customer_details: {
+      customer_id: `NX${phone}`,
+      customer_name: name,
+      customer_email: email,
+      customer_phone: phone,
     },
-    redirect_url: redirectUrl,
-    ...(env.SLICE_MERCHANT_ID ? { merchant_id: env.SLICE_MERCHANT_ID } : {}),
+    order_meta: {
+      return_url: returnUrl,
+      notify_url: notifyUrl,
+    },
+    order_note: `Neonix ${payMode === "advance50" ? "50% advance" : "full payment"} (${orderRef})`.slice(0, 200),
+    order_tags: {
+      source: "neonix-website",
+      pay_mode: payMode,
+    },
   };
 
   try {
-    const upstream = await fetch(env.SLICE_API_URL, {
+    const { response, data } = await cashfreeFetch(config, "/orders", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.SLICE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(sliceBody),
+      body: JSON.stringify(orderBody),
     });
 
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return json(
-        {
-          ok: false,
-          error: data.message || data.error || `Slice API returned ${upstream.status}`,
-        },
-        upstream.status
-      );
+    if (!response.ok || !data?.payment_session_id) {
+      return json({ ok: false, ...cashfreeError(data, response) }, response.ok ? 502 : response.status);
     }
 
-    const checkoutUrl =
-      data.payment_url ||
-      data.checkout_url ||
-      data.redirect_url ||
-      (data.data && (data.data.payment_url || data.data.checkout_url || data.data.redirect_url));
-
-    return json({ ok: true, orderRef, checkoutUrl, data });
-  } catch (err) {
-    return json({ ok: false, error: err && err.message ? err.message : "Failed to reach Slice API." }, 502);
+    return json({
+      ok: true,
+      orderRef: String(data.order_id || orderRef),
+      paymentSessionId: String(data.payment_session_id),
+      mode: config.mode,
+      amount,
+      currency: "INR",
+    });
+  } catch (error) {
+    console.error("Cashfree create order failed:", error);
+    return json(
+      {
+        ok: false,
+        error: "Could not reach Cashfree. Please try again in a moment.",
+      },
+      502
+    );
   }
 }

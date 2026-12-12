@@ -3,6 +3,9 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
 
+/api/*
+  Cache-Control: no-store
+
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 

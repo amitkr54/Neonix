@@ -5,4 +5,10 @@ tools
 worker.js
 wrangler.jsonc
 .assetsignore
+.gitignore
+.dev.vars
+.env
+.env.*
+.wrangler
+node_modules
 *.md

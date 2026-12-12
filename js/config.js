@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.46";
+window.NEONIX_VERSION = "1.9.47";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.46",
+  version: "1.9.47",
   brand: "Neonix",
   shortBrand: "Neonix",
   domain: "https://neon.signageworks.in",
@@ -34,8 +34,8 @@ window.NEON_CONFIG = {
   dispatchTime: "1–2 working days fabrication + Free insured courier delivery across India",
   shipping: "Free Pan-India Delivery",
   shippingFee: 0,
-  paymentGateway: "slice", // "slice" (Cloudflare Pages Function /api/create-payment) or "razorpay"
-  razorpayKeyId: "", // Optional fallback if using Razorpay instead of Slice
+  paymentGateway: "cashfree", // "cashfree" (Cloudflare Worker /api/create-payment) or "razorpay"
+  razorpayKeyId: "", // Optional fallback if using Razorpay instead of Cashfree
   warranty:
     "24-month manufacturer warranty on indoor 12V LED neon signs and power adapters (6-month warranty on IP65 outdoor signs)",
   returns:
@@ -44,7 +44,7 @@ window.NEON_CONFIG = {
     "Orders can be cancelled or modified within 12 hours of confirmation, before fabrication begins.",
   lifespan: "50,000+ rated hours on low-voltage 12V flexible LED neon",
   paymentNote:
-    "Pay 100% online via UPI, Cards, or Netbanking (Slice), or choose 50% advance online with 50% balance on delivery.",
+    "Pay 100% online via UPI, Cards, or Netbanking (Cashfree), or choose 50% advance online with 50% balance on delivery.",
 
   // Date-gated promotional banner (only renders when enabled === true AND today is inside [startDate, endDate])
   offer: {
