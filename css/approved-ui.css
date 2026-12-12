@@ -41,6 +41,10 @@ body{background:radial-gradient(ellipse at 50% -20%,rgba(81,31,117,.16),transpar
 .nx-style-card:hover{border-color:var(--pink);box-shadow:0 0 22px rgba(255,22,143,.25)}
 .nx-studio{grid-template-columns:.9fr 1.2fr .8fr;gap:1.1rem;padding:1.35rem 1.5rem;border-radius:18px;background:linear-gradient(115deg,#141521,#10121b 55%,#171322);border-color:rgba(255,255,255,.14);box-shadow:0 14px 34px rgba(0,0,0,.3)}
 .nx-studio-preview{min-height:150px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:radial-gradient(circle at 50% 42%,rgba(255,46,196,.08),#080910 74%);padding:1rem}
+.product-detail .pdp-size-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.85rem 0 1rem}
+.product-detail .pdp-size-option{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.6rem .5rem;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(255,255,255,.03);color:#e8eaf4;cursor:pointer;font:inherit;font-size:.82rem;transition:border-color .18s,background .18s}
+.product-detail .pdp-size-option span{color:#9ca3af;font-size:.74rem}
+.product-detail .pdp-size-option.is-active{border-color:#ff2ec4;background:rgba(255,46,196,.12);color:#fff;box-shadow:0 0 0 1px #ff2ec4}
 .nx-studio-glow{font-size:clamp(2rem,3.5vw,3.1rem);color:#00d9ff;text-shadow:0 0 10px #00d9ff,0 0 25px rgba(0,217,255,.65)}
 .nx-studio-input{border-radius:10px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
 .nx-swatch{width:23px;height:23px}.nx-font-pill{border-radius:999px}.nx-font-pill.active,.nx-font-pill[aria-pressed=true]{border-color:var(--pink);color:#ff55b2;box-shadow:0 0 12px rgba(255,22,143,.18)}

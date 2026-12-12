@@ -272,6 +272,9 @@
       const priceNum = priceEl ? Number(priceEl.textContent.replace(/[^\d]/g, "")) : 0;
 
       if (ctaWrap && priceNum > 0 && !ctaWrap.querySelector(".js-add-cart")) {
+        const sizeButtons = Array.from(prodDetail.querySelectorAll(".pdp-size-option"));
+        const sizeTextEl = prodDetail.querySelector("[data-pd-size-text]");
+        const waBtn = prodDetail.querySelector(".btn-whatsapp");
         const item = {
           id: (location.pathname.split("/").pop() || "sign").replace(".html", ""),
           name: titleEl ? titleEl.textContent.trim() : "Neonix Sign",
@@ -281,6 +284,29 @@
           image: imgEl ? imgEl.getAttribute("src") : "",
           url: location.pathname.split("/").pop() || "shop.html",
         };
+        const applyPdSize = (btn) => {
+          if (!btn) return;
+          sizeButtons.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle("is-active", on);
+            b.setAttribute("aria-pressed", String(on));
+          });
+          const p = Number(btn.getAttribute("data-price")) || priceNum;
+          const lbl = btn.getAttribute("data-size-label") || "Medium";
+          const dims = btn.getAttribute("data-dimensions") || "";
+          item.price = p;
+          item.size = dims ? `${lbl} (${dims})` : lbl;
+          if (priceEl) priceEl.textContent = rupees(p);
+          if (sizeTextEl && dims) sizeTextEl.textContent = dims;
+          if (waBtn) {
+            const msg = `Hi Neonix, I want to order "${item.name}" (${item.size}) listed at ${rupees(p)}. Please share delivery & mockup details.`;
+            waBtn.href = `https://wa.me/${encodeURIComponent(C.whatsapp || "919958657208")}?text=${encodeURIComponent(msg)}`;
+          }
+        };
+        if (sizeButtons.length) {
+          applyPdSize(sizeButtons.find((b) => b.classList.contains("is-active")) || sizeButtons[0]);
+          sizeButtons.forEach((b) => b.addEventListener("click", () => applyPdSize(b)));
+        }
         const addBtn = document.createElement("button");
         addBtn.type = "button";
         addBtn.className = "btn btn-primary btn-pill js-add-cart";
