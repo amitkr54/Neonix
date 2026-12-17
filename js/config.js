@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.50";
+window.NEONIX_VERSION = "1.9.51";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.50",
+  version: "1.9.51",
   brand: "Neonix",
   shortBrand: "Neonix",
   legalName: "SIGNAGE SOLUTIONS",
