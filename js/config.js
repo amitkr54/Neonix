@@ -3,26 +3,29 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.48";
+window.NEONIX_VERSION = "1.9.49";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.48",
+  version: "1.9.49",
   brand: "Neonix",
   shortBrand: "Neonix",
+  legalName: "SIGNAGE SOLUTIONS",
+  proprietor: "Pankaj Kumar Thakur",
+  contactName: "Pankaj Kumar Thakur",
   domain: "https://neon.signageworks.in",
   parentDomain: "https://signageworks.in",
   tagline: "Light Up Your World — Custom LED Neon Signs Crafted for Homes, Weddings, Cafes & Brands in Delhi NCR",
 
   // Contact & Workshop Details — update these before publishing
   whatsapp: "919958657208", // International format without '+'
-  phoneDisplay: "+91 99586 57208",
-  phoneHref: "+919958657208",
-  email: "pankaj_thakur87@yahoo.com",
+  phoneDisplay: "+91 84484 70432",
+  phoneHref: "+918448470432",
+  email: "signageworkssolution@gmail.com",
   address: "Delhi NCR via Porter · Rest of India via Shiprocket standard shipping",
   googleProfileUrl: "https://maps.app.goo.gl/ajvf7yYuDsWxHnzJ8",
   hours: "Mon – Sat, 10:00 AM – 7:00 PM IST",
-  gstNote: "Neonix by SignageWorks · GST invoice available on request for business orders.",
+  gstNote: "Neonix is a brand of SIGNAGE SOLUTIONS · Proprietor: Pankaj Kumar Thakur · GST invoice available on request for business orders.",
 
   // Analytics (set ga4Id to your "G-..." Measurement ID to enable tracking)
   analytics: {
