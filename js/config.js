@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.49";
+window.NEONIX_VERSION = "1.9.50";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.49",
+  version: "1.9.50",
   brand: "Neonix",
   shortBrand: "Neonix",
   legalName: "SIGNAGE SOLUTIONS",
@@ -19,8 +19,8 @@ window.NEON_CONFIG = {
 
   // Contact & Workshop Details — update these before publishing
   whatsapp: "919958657208", // International format without '+'
-  phoneDisplay: "+91 84484 70432",
-  phoneHref: "+918448470432",
+  phoneDisplay: "+91 99586 57208",
+  phoneHref: "+919958657208",
   email: "signageworkssolution@gmail.com",
   address: "Delhi NCR via Porter · Rest of India via Shiprocket standard shipping",
   googleProfileUrl: "https://maps.app.goo.gl/ajvf7yYuDsWxHnzJ8",
