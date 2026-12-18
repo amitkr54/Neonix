@@ -22,3 +22,12 @@
 # Keep the temporary payment-test product out of search indexes
 /test-payment.html
   X-Robots-Tag: noindex, nofollow, noarchive
+
+# Private orders dashboard: never cache or index
+/admin-orders
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/admin-orders.html
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive

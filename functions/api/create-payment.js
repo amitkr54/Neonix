@@ -19,6 +19,7 @@ import {
   newOrderId,
   safeOrderId,
 } from "../_lib/cashfree.js";
+import { normalizeOrderSnapshot, savePendingOrder } from "../_lib/orders.js";
 
 export async function onRequestPost({ request, env }) {
   const config = cashfreeConfig(env);
@@ -94,9 +95,25 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: false, ...cashfreeError(data, response) }, response.ok ? 502 : response.status);
     }
 
+    const finalOrderRef = String(data.order_id || orderRef);
+    try {
+      const snapshot = normalizeOrderSnapshot(payload, {
+        orderRef: finalOrderRef,
+        amount,
+        payMode,
+      });
+      if (snapshot.ok) {
+        await savePendingOrder(env, snapshot.order);
+      }
+    } catch (error) {
+      // Do not block checkout if order logging has a transient issue; Cashfree
+      // still created the order and the cart flow can continue.
+      console.error("Could not save pending order record:", finalOrderRef, error && error.message);
+    }
+
     return json({
       ok: true,
-      orderRef: String(data.order_id || orderRef),
+      orderRef: finalOrderRef,
       paymentSessionId: String(data.payment_session_id),
       mode: config.mode,
       amount,

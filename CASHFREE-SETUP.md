@@ -78,7 +78,7 @@ In Cashfree Dashboard → Payment Gateway → Webhooks:
 - **Events:** payment success and payment failure (at minimum)
 - **Signature secret:** use the same `CASHFREE_SECRET_KEY`
 
-The endpoint verifies the `x-webhook-signature` header against the raw request body and the `x-webhook-timestamp` header. Valid events are acknowledged with HTTP 200 and logged in Cloudflare Workers Logs. This project has no order database, so the webhook is for monitoring and alerting; the checkout page confirms payment through `/api/verify-payment`.
+The endpoint verifies the `x-webhook-signature` header against the raw request body and the `x-webhook-timestamp` header. Valid events are acknowledged with HTTP 200 and logged in Cloudflare Workers Logs. A successful payment webhook marks the saved order as `PAID` and triggers the paid-order email alert (see `ORDERS-SETUP.md`). Returning to the checkout page also verifies through `/api/verify-payment`, and the orders dashboard can refresh recent pending orders with Cashfree.
 
 ## 6. Test the flow (sandbox)
 
@@ -111,26 +111,28 @@ Look for `Cashfree webhook:` log entries and any Cashfree API errors.
    Set `CASHFREE_ENV` to `production`.
 3. Whitelist `https://neon.signageworks.in` in the live dashboard.
 4. Point the webhook URL at the live domain and use the live secret key.
-5. Deploy:
+5. Set up `ORDER_ADMIN_KEY` and the Resend email alert variables in `ORDERS-SETUP.md` so paid orders are saved and emailed.
+6. Deploy:
    ```powershell
    npx wrangler deploy
    ```
-6. Place one small live order and verify the success screen, webhook log, and WhatsApp message before announcing the change.
+7. Place one small live order and verify the success screen, webhook log, orders dashboard, both email alerts, and WhatsApp message before announcing the change.
 
 ## Flow summary
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/create-payment` | `POST` | Creates a Cashfree order and returns `payment_session_id` |
-| `/api/verify-payment` | `GET` | Fetches the order directly from Cashfree and reports `PAID` only when confirmed |
-| `/api/cashfree-webhook` | `POST` | Verifies Cashfree webhook signatures and logs events |
+| `/api/create-payment` | `POST` | Creates a Cashfree order, saves a pending order snapshot and returns `payment_session_id` |
+| `/api/verify-payment` | `GET` | Fetches the order directly from Cashfree; marks paid and reports `PAID` only when confirmed |
+| `/api/cashfree-webhook` | `POST` | Verifies Cashfree webhook signatures, marks paid orders and sends the email alert |
+| `/api/admin/orders` | `GET` / `POST` | Private dashboard API protected by `ORDER_ADMIN_KEY` |
 
 ## Security notes
 
 - The secret key is used only inside the Worker.
 - The browser never decides that a payment succeeded. Success requires Cashfree's `order_status === "PAID"` from the server.
-- The project has no database. The pending order is stored in `sessionStorage` only so the return page can show the right summary. Do not treat browser data as proof of payment.
-- The order amount is supplied by the client because the cart is client-side. Before fabrication, confirm the Cashfree order reference and amount against the order the customer sends on WhatsApp.
+- Orders are saved server-side in the `ORDERS` Durable Object from the checkout snapshot. The browser `sessionStorage` copy only renders the return-page summary and is never proof of payment or the dashboard source of truth.
+- The order amount is supplied by the client because the cart is client-side. Before fabrication, confirm the paid amount and Cashfree payment ID shown in the private orders dashboard against the order details.
 - If a secret key is ever pasted into chat, a ticket, or a screenshot, rotate it in the Cashfree dashboard and update the Cloudflare secret.
 
 ## Troubleshooting

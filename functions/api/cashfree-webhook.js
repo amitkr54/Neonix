@@ -10,6 +10,7 @@
  *   Base64(HMAC-SHA256(x-webhook-timestamp + rawBody, CASHFREE_SECRET_KEY))
  */
 import { cashfreeConfig, json } from "../_lib/cashfree.js";
+import { markOrderPaid, sendPaidOrderAlert } from "../_lib/orders.js";
 
 const WEBHOOK_TOLERANCE_MS = 10 * 60 * 1000;
 
@@ -22,7 +23,7 @@ function base64ToBytes(value) {
   return bytes;
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, ctx }) {
   const config = cashfreeConfig(env);
 
   if (!config.configured) {
@@ -90,6 +91,38 @@ export async function onRequestPost({ request, env }) {
       paymentAmount: paymentAmount == null ? null : Number(paymentAmount),
     })
   );
+
+  const webhookType = String(event?.type || "").toUpperCase();
+  const storedOrderStatus = String(event?.data?.order?.order_status || "").toUpperCase();
+  const isPaidEvent =
+    String(paymentStatus || "").toUpperCase() === "SUCCESS" ||
+    webhookType.includes("PAYMENT_SUCCESS") ||
+    storedOrderStatus === "PAID";
+
+  if (isPaidEvent && orderId) {
+    const storedOrderRef = String(orderId);
+    try {
+      await markOrderPaid(env, {
+        orderRef: storedOrderRef,
+        paymentId: String(paymentId || ""),
+        paymentStatus: String(paymentStatus || "SUCCESS"),
+        paymentMethod: String(event?.data?.payment?.payment_group || ""),
+        paidAmount:
+          paymentAmount == null || !Number.isFinite(Number(paymentAmount))
+            ? 0
+            : Number(paymentAmount),
+        paidAt: String(event?.data?.payment?.payment_time || ""),
+        orderStatus: "PAID",
+      });
+      const alertTask = sendPaidOrderAlert(env, storedOrderRef).catch((error) => {
+        console.error("Paid order alert task failed:", storedOrderRef, error && error.message);
+      });
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(alertTask);
+      else await alertTask;
+    } catch (error) {
+      console.error("Could not update paid order from webhook:", storedOrderRef, error && error.message);
+    }
+  }
 
   return json({ ok: true });
 }

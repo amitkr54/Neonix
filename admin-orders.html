@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orders Dashboard | Neonix</title>
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="description" content="Private Neonix order dashboard." />
+  <link rel="icon" type="image/svg+xml" href="images/neonix-favicon.svg" />
+  <style>
+    :root {
+      --ink: #17151f;
+      --muted: #67627a;
+      --bg: #f5f4f8;
+      --card: #ffffff;
+      --line: #e5e1ee;
+      --pink: #ff2ec4;
+      --green: #15803d;
+      --green-bg: #ecfdf5;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --purple: #5b21b6;
+      --shadow: 0 10px 30px rgba(23, 21, 31, 0.08);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: #0f766e; }
+    .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .login-card {
+      width: 100%; max-width: 450px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 22px; box-shadow: var(--shadow); padding: 32px;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.01em; font-size: 1.2rem; }
+    .brand span { color: var(--pink); }
+    .eyebrow { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .login-card h1 { margin: 8px 0 6px; font-size: 1.65rem; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.94rem; }
+    .field { display: block; margin-bottom: 14px; }
+    .field span { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; }
+    .field input {
+      width: 100%; padding: 12px 14px; border: 1px solid #d6d0e4; border-radius: 12px;
+      outline: none; background: #fff; color: var(--ink);
+    }
+    .field input:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255, 46, 196, 0.14); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent; border-radius: 999px; padding: 10px 16px;
+      font-weight: 700; font-size: 0.88rem; text-decoration: none; transition: opacity 0.15s ease, transform 0.15s ease;
+      background: #fff; color: var(--ink);
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .btn-primary { background: var(--ink); color: #fff; width: 100%; padding: 13px 18px; }
+    .btn-outline { border-color: var(--line); background: #fff; color: var(--ink); }
+    .btn-small { padding: 7px 12px; font-size: 0.8rem; }
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-pink { background: #be185d; color: #fff; }
+    .error { color: var(--red); font-size: 0.88rem; margin: 12px 0 0; min-height: 1.2em; }
+    .hint { color: var(--muted); font-size: 0.82rem; margin: 16px 0 0; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--line); backdrop-filter: blur(10px);
+    }
+    .topbar-inner {
+      max-width: 1180px; margin: 0 auto; padding: 14px 18px; display: flex; align-items: center;
+      gap: 12px; justify-content: space-between; flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .topbar-title { font-weight: 800; font-size: 1.08rem; }
+    .live-pill {
+      font-size: 0.74rem; font-weight: 700; color: var(--muted); background: #f1eef8;
+      border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 18px 48px; }
+    .banner {
+      border-radius: 14px; padding: 11px 14px; font-size: 0.86rem; margin-bottom: 16px;
+      border: 1px solid var(--line); background: #fff; color: var(--muted);
+    }
+    .banner.warn { background: var(--amber-bg); border-color: #fde68a; color: #92400e; }
+    .banner.ok { background: var(--green-bg); border-color: #bbf7d0; color: #166534; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat {
+      text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 15px 16px; color: var(--ink); box-shadow: 0 3px 12px rgba(23, 21, 31, 0.03);
+    }
+    .stat.active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+    .stat-label { font-size: 0.76rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 1.65rem; font-weight: 800; margin-top: 4px; line-height: 1; }
+    .stat-note { font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
+    .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter {
+      border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 12px;
+      font-size: 0.8rem; font-weight: 700; color: var(--muted);
+    }
+    .filter.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .search {
+      margin-left: auto; min-width: 230px; flex: 1 1 230px; max-width: 340px;
+      border: 1px solid var(--line); border-radius: 999px; background: #fff; padding: 9px 14px;
+      outline: none; font-size: 0.86rem;
+    }
+    .search:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255, 46, 196, 0.12); }
+    .status-msg { min-height: 1.4em; font-size: 0.86rem; margin: 4px 0 14px; color: var(--muted); }
+    .status-msg.err { color: var(--red); }
+    .order-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      margin-bottom: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(23, 21, 31, 0.04);
+    }
+    .order-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 16px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap;
+    }
+    .order-ref { font-size: 1.02rem; font-weight: 800; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+    .order-sub { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.73rem; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap;
+    }
+    .badge.green { background: var(--green-bg); color: var(--green); border: 1px solid #bbf7d0; }
+    .badge.pink { background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8; }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+    .badge.gray { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+    .badge.red { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; }
+    .order-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr); gap: 0; }
+    .order-section { padding: 16px 18px; }
+    .order-section + .order-section { border-left: 1px solid var(--line); }
+    .section-title { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 0 0 10px; }
+    .item { padding: 10px 0; border-bottom: 1px solid #f0edf6; }
+    .item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .item-name { font-weight: 800; font-size: 0.94rem; }
+    .item-meta { color: var(--muted); font-size: 0.83rem; margin-top: 3px; line-height: 1.5; }
+    .item-text { color: #374151; font-size: 0.83rem; margin-top: 3px; }
+    .item-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 0.85rem; }
+    .item-line strong { white-space: nowrap; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .totals { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.88rem; }
+    .totals .row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+    .totals .row.total { font-weight: 800; font-size: 1rem; }
+    .totals .row.balance { color: #9a3412; font-weight: 700; }
+    .customer-name { font-weight: 800; font-size: 0.95rem; }
+    .customer-lines { font-size: 0.86rem; margin-top: 6px; line-height: 1.65; color: #374151; overflow-wrap: anywhere; }
+    .customer-lines a { color: #0f766e; }
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .mini-link {
+      display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font-size: 0.78rem;
+      font-weight: 700; padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff;
+    }
+    .email-line { font-size: 0.8rem; margin-top: 10px; color: var(--muted); overflow-wrap: anywhere; }
+    .email-line.ok { color: var(--green); }
+    .email-line.err { color: var(--red); }
+    .order-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 12px 18px; background: #fbfaff; border-top: 1px solid var(--line);
+    }
+    .pay-meta { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+    .order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .empty {
+      background: #fff; border: 1px dashed #cfc8de; border-radius: 18px; padding: 40px 22px;
+      text-align: center; color: var(--muted);
+    }
+    .empty strong { display: block; color: var(--ink); margin-bottom: 4px; font-size: 1.02rem; }
+    .foot-note { margin-top: 18px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    @media (max-width: 860px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .order-body { grid-template-columns: 1fr; }
+      .order-section + .order-section { border-left: 0; border-top: 1px solid var(--line); }
+      .search { max-width: none; margin-left: 0; }
+    }
+    @media (max-width: 520px) {
+      .login-card { padding: 24px; }
+      .stats { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .stat { padding: 12px; }
+      .stat-value { font-size: 1.35rem; }
+      .topbar-inner { padding: 12px 14px; }
+      .container { padding: 14px 12px 34px; }
+      .order-head, .order-section, .order-foot { padding-left: 14px; padding-right: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <section id="login-view" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">Neonix<span>.</span></div>
+      <p class="eyebrow" style="margin-top:18px">Private orders dashboard</p>
+      <h1>Your checkout orders</h1>
+      <p>Enter the dashboard access key to see paid orders, customer details, and what needs to be fulfilled.</p>
+      <form id="login-form">
+        <label class="field" for="admin-key">
+          <span>Dashboard access key</span>
+          <input id="admin-key" type="password" autocomplete="current-password" required placeholder="Paste your ORDER_ADMIN_KEY" />
+        </label>
+        <button type="submit" id="login-btn" class="btn btn-primary">Open Orders</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+      <p class="hint">This page is not indexed. The key stays only in this browser tab and is sent over HTTPS in the request header.</p>
+    </div>
+  </section>
+
+  <section id="dashboard-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand">Neonix<span>.</span></div>
+          <div class="topbar-title">Orders Dashboard</div>
+          <span class="live-pill">Private &amp; noindex</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-outline btn-small" id="refresh-btn">Refresh</button>
+          <button type="button" class="btn btn-outline btn-small" id="signout-btn">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="config-banner" class="banner" hidden></div>
+
+      <div id="stats" class="stats" aria-label="Order counts"></div>
+
+      <div class="toolbar">
+        <div id="filters" class="filters" role="group" aria-label="Filter orders"></div>
+        <input id="search" class="search" type="search" placeholder="Search order, name, phone, item..." aria-label="Search orders" />
+      </div>
+
+      <div id="status-msg" class="status-msg" role="status" aria-live="polite"></div>
+      <div id="orders-list"></div>
+
+      <p class="foot-note">Paid orders are saved automatically after Cashfree confirms payment. Pending payments are checked when you open this page and whenever you press Refresh.</p>
+    </main>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const KEY_STORAGE = "neonix_orders_admin_key_v1";
+      const $ = (selector) => document.querySelector(selector);
+
+      const loginView = $("#login-view");
+      const dashboardView = $("#dashboard-view");
+      const loginForm = $("#login-form");
+      const keyInput = $("#admin-key");
+      const loginBtn = $("#login-btn");
+      const loginError = $("#login-error");
+      const configBanner = $("#config-banner");
+      const statsEl = $("#stats");
+      const filtersEl = $("#filters");
+      const searchInput = $("#search");
+      const statusEl = $("#status-msg");
+      const ordersList = $("#orders-list");
+      const refreshBtn = $("#refresh-btn");
+      const signoutBtn = $("#signout-btn");
+
+      let adminKey = "";
+      let orders = [];
+      let config = {};
+      let activeFilter = "to-fulfill";
+      let searchQuery = "";
+      let syncing = false;
+      let autoSyncDone = false;
+      let statusTimer = null;
+
+      function esc(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function money(value) {
+        const n = Math.round((Number(value) || 0) * 100) / 100;
+        return "\u20b9" + n.toLocaleString("en-IN", {
+          minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+          maximumFractionDigits: 2,
+        });
+      }
+
+      function formatDate(value) {
+        if (!value) return "\u2014";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }) + " IST";
+      }
+
+      function digits(value, max) {
+        const text = String(value || "").replace(/\D/g, "");
+        return max ? text.slice(0, max) : text;
+      }
+
+      function safeProductHref(url) {
+        const raw = String(url || "").trim();
+        if (!raw || raw.startsWith("//") || raw.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(raw)) {
+          return "";
+        }
+        return raw.replace(/^\/+/, "");
+      }
+
+      function safeHttpUrl(value) {
+        const raw = String(value || "").trim();
+        if (!/^https?:\/\//i.test(raw)) return "";
+        try {
+          const parsed = new URL(raw);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+        } catch (error) {
+          return "";
+        }
+        return "";
+      }
+
+      function showStatus(message, isError) {
+        if (statusTimer) clearTimeout(statusTimer);
+        statusEl.textContent = message || "";
+        statusEl.className = "status-msg" + (isError ? " err" : "");
+        if (message && !isError) {
+          statusTimer = setTimeout(() => {
+            statusEl.textContent = "";
+          }, 7000);
+        }
+      }
+
+      function showLogin(message) {
+        dashboardView.hidden = true;
+        loginView.hidden = false;
+        loginError.textContent = message || "";
+      }
+
+      async function api(payload) {
+        const response = await fetch("/api/admin/orders", {
+          method: payload ? "POST" : "GET",
+          headers: Object.assign(
+            {
+              Authorization: "Bearer " + adminKey,
+              Accept: "application/json",
+            },
+            payload ? { "Content-Type": "application/json" } : {}
+          ),
+          cache: "no-store",
+          body: payload ? JSON.stringify(payload) : undefined,
+        });
+        let data = null;
+        try {
+          data = await response.json();
+        } catch (error) {
+          data = null;
+        }
+        if (!response.ok || !data || data.ok === false) {
+          const err = new Error((data && data.error) || "Request failed (" + response.status + ").");
+          err.status = response.status;
+          throw err;
+        }
+        return data;
+      }
+
+      function counts() {
+        const paid = orders.filter((order) => order.status === "PAID");
+        return {
+          toFulfill: paid.filter((order) => !order.fulfilled).length,
+          fulfilled: paid.filter((order) => order.fulfilled).length,
+          pending: orders.filter((order) => order.status === "PENDING").length,
+          closed: orders.filter((order) => ["EXPIRED", "TERMINATED", "FAILED"].includes(order.status)).length,
+          all: orders.length,
+        };
+      }
+
+      function renderConfig() {
+        if (!config.emailConfigured) {
+          configBanner.hidden = false;
+          configBanner.className = "banner warn";
+          configBanner.innerHTML =
+            "<strong>Order alerts are not configured for email yet.</strong> Orders are still being saved below. Add <code>RESEND_API_KEY</code> in Cloudflare Worker Variables and Secrets to send alerts to " +
+            esc((config.notifyEmails || []).join(", ")) + ".";
+        } else {
+          configBanner.hidden = false;
+          configBanner.className = "banner ok";
+          configBanner.innerHTML =
+            "<strong>Email alerts are on.</strong> New paid orders are sent to " +
+            esc((config.notifyEmails || []).join(", ")) + ".";
+        }
+      }
+
+      function renderStats() {
+        const c = counts();
+        const cards = [
+          { filter: "to-fulfill", label: "To fulfill", value: c.toFulfill, note: "Paid orders awaiting action" },
+          { filter: "pending", label: "Payment pending", value: c.pending, note: "Not paid yet / abandoned" },
+          { filter: "fulfilled", label: "Fulfilled", value: c.fulfilled, note: "Marked done by you" },
+          { filter: "all", label: "All orders", value: c.all, note: c.closed + " expired / failed" },
+        ];
+        statsEl.innerHTML = cards
+          .map(
+            (card) =>
+              '<button type="button" class="stat' +
+              (activeFilter === card.filter ? " active" : "") +
+              '" data-stat-filter="' + esc(card.filter) + '">' +
+              '<div class="stat-label">' + esc(card.label) + "</div>" +
+              '<div class="stat-value">' + esc(card.value) + "</div>" +
+              '<div class="stat-note">' + esc(card.note) + "</div>" +
+              "</button>"
+          )
+          .join("");
+      }
+
+      function renderFilters() {
+        const c = counts();
+        const filters = [
+          ["to-fulfill", "To fulfill", c.toFulfill],
+          ["pending", "Payment pending", c.pending],
+          ["fulfilled", "Fulfilled", c.fulfilled],
+          ["closed", "Expired / failed", c.closed],
+          ["all", "All", c.all],
+        ];
+        filtersEl.innerHTML = filters
+          .map(
+            (item) =>
+              '<button type="button" class="filter' +
+              (activeFilter === item[0] ? " active" : "") +
+              '" data-filter="' + esc(item[0]) + '">' +
+              esc(item[1]) + " (" + esc(item[2]) + ")</button>"
+          )
+          .join("");
+      }
+
+      function matchesFilter(order) {
+        if (activeFilter === "to-fulfill") return order.status === "PAID" && !order.fulfilled;
+        if (activeFilter === "fulfilled") return order.status === "PAID" && order.fulfilled;
+        if (activeFilter === "pending") return order.status === "PENDING";
+        if (activeFilter === "closed") return ["EXPIRED", "TERMINATED", "FAILED"].includes(order.status);
+        return true;
+      }
+
+      function searchText(order) {
+        const customer = order.customer || {};
+        const itemText = (order.items || [])
+          .map((item) => [item.name, item.size, item.color, item.customText].join(" "))
+          .join(" ");
+        return [
+          order.orderRef,
+          order.paymentId,
+          order.status,
+          customer.name,
+          customer.phone,
+          customer.email,
+          customer.address,
+          customer.city,
+          customer.state,
+          customer.pin,
+          itemText,
+        ]
+          .join(" ")
+          .toLowerCase();
+      }
+
+      function visibleOrders() {
+        const query = searchQuery.trim().toLowerCase();
+        return orders.filter((order) => {
+          if (!matchesFilter(order)) return false;
+          if (query && !searchText(order).includes(query)) return false;
+          return true;
+        });
+      }
+
+      function badgeFor(order) {
+        if (order.status === "PAID") {
+          return (
+            '<span class="badge green">PAID</span>' +
+            (order.fulfilled
+              ? '<span class="badge green">Fulfilled</span>'
+              : '<span class="badge pink">To fulfill</span>')
+          );
+        }
+        if (order.status === "PENDING") {
+          return '<span class="badge amber">Payment pending</span>';
+        }
+        if (order.status === "EXPIRED") {
+          return '<span class="badge gray">Payment expired</span>';
+        }
+        if (order.status === "TERMINATED" || order.status === "FAILED") {
+          return '<span class="badge red">' + esc(order.status === "FAILED" ? "Payment failed" : "Payment terminated") + "</span>";
+        }
+        return '<span class="badge gray">' + esc(order.status || "Unknown") + "</span>";
+      }
+
+      function itemHtml(item) {
+        const qty = Number(item.qty) || 1;
+        const price = Number(item.price) || 0;
+        const lineTotal = price * qty;
+        const meta = [
+          item.size ? "Size: " + esc(item.size) : "",
+          item.color ? "Colour: " + esc(item.color) : "",
+        ]
+          .filter(Boolean)
+          .join(" &middot; ");
+        const custom = item.customText
+          ? '<div class="item-text"><strong>Custom text:</strong> ' + esc(item.customText) + "</div>"
+          : "";
+        const href = safeProductHref(item.url);
+        const link = href
+          ? '<div style="margin-top:4px"><a href="' + esc(href) + '" target="_blank" rel="noopener" style="font-size:0.8rem">View product page</a></div>'
+          : "";
+        return (
+          '<div class="item">' +
+          '<div class="item-line"><div class="item-name">' + esc(item.name || "Item") + "</div><strong>" + esc(money(lineTotal)) + "</strong></div>" +
+          (meta ? '<div class="item-meta">' + meta + "</div>" : "") +
+          custom +
+          '<div class="item-meta">Qty: ' + esc(qty) + " &times; " + esc(money(price)) + "</div>" +
+          link +
+          "</div>"
+        );
+      }
+
+      function orderCard(order) {
+        const customer = order.customer || {};
+        const items = Array.isArray(order.items) ? order.items : [];
+        const total = Number(order.orderTotal || 0);
+        const payable = Number(order.payable || 0);
+        const paidAmount = Number(order.paidAmount || 0) || payable || total;
+        const isAdvance = order.mode === "advance50";
+        const balance = isAdvance ? Math.max(0, Math.round((total - paidAmount) * 100) / 100) : 0;
+        const phone = digits(customer.phone).slice(-10);
+        const email = String(customer.email || "").trim();
+        const address = [customer.address, customer.city, customer.state, customer.pin ? "PIN " + customer.pin : ""]
+          .filter(Boolean)
+          .join(", ");
+        const mapUrl = safeHttpUrl(customer.location);
+        const waMessage = encodeURIComponent(
+          "Hi " + (customer.name || "there") + ", this is Neonix regarding your paid order " + order.orderRef + ". We are preparing your neon sign and will share the mockup shortly."
+        );
+        const waUrl = phone.length === 10 ? "https://wa.me/91" + phone + "?text=" + waMessage : "";
+
+        const itemsHtml = items.length
+          ? items.map(itemHtml).join("")
+          : '<div class="muted">Item details were not saved for this order (it may predate order tracking or have been created without cart items).</div>';
+
+        let emailLine = "";
+        if (order.status === "PAID") {
+          if (order.notifiedAt) {
+            emailLine = '<div class="email-line ok">Email alert sent: ' + esc(formatDate(order.notifiedAt)) + "</div>";
+          } else if (order.notifyError) {
+            emailLine = '<div class="email-line err">Email alert failed: ' + esc(order.notifyError) + "</div>";
+          } else {
+            emailLine = '<div class="email-line">Email alert: pending</div>';
+          }
+        }
+
+        const isPaid = order.status === "PAID";
+        const actions = isPaid
+          ? '<button type="button" class="btn btn-small ' +
+            (order.fulfilled ? "btn-outline" : "btn-dark") +
+            '" data-action="toggle-fulfilled" data-ref="' +
+            esc(order.orderRef) +
+            '" data-value="' +
+            (order.fulfilled ? "0" : "1") +
+            '">' +
+            (order.fulfilled ? "Move back to To Fulfill" : "Mark as Fulfilled") +
+            "</button>" +
+            '<button type="button" class="btn btn-small btn-pink" data-action="resend-email" data-ref="' +
+            esc(order.orderRef) +
+            '">Resend Email Alert</button>'
+          : "";
+
+        const payRows =
+          '<div class="row"><span>Order total</span><span>' + esc(money(total)) + "</span></div>" +
+          "<div class=\"row\"><span>Payment option</span><span>" + esc(isAdvance ? "50% advance + 50% delivery" : "100% online") + "</span></div>" +
+          (isPaid
+            ? '<div class="row total"><span>Paid online</span><span>' + esc(money(paidAmount)) + "</span></div>"
+            : '<div class="row total"><span>Amount to pay</span><span>' + esc(money(payable)) + "</span></div>") +
+          (isAdvance ? '<div class="row balance"><span>Balance due on delivery</span><span>' + esc(money(balance)) + "</span></div>" : "");
+
+        const customerLinks = [];
+        if (phone.length === 10) {
+          customerLinks.push('<a class="mini-link" href="tel:+91' + esc(phone) + '">Call</a>');
+          customerLinks.push('<a class="mini-link" href="' + esc(waUrl) + '" target="_blank" rel="noopener">WhatsApp customer</a>');
+        }
+        if (email) customerLinks.push('<a class="mini-link" href="mailto:' + esc(email) + '">Email</a>');
+        if (mapUrl) customerLinks.push('<a class="mini-link" href="' + esc(mapUrl) + '" target="_blank" rel="noopener">Open map pin</a>');
+
+        return (
+          '<article class="order-card">' +
+          '<div class="order-head">' +
+          '<div><div class="order-ref">' + esc(order.orderRef || "Order") + "</div>" +
+          '<div class="order-sub">Placed: ' + esc(formatDate(order.createdAt)) +
+          (order.paidAt ? " &middot; Paid: " + esc(formatDate(order.paidAt)) : "") +
+          "</div></div>" +
+          '<div class="badges">' + badgeFor(order) + "</div>" +
+          "</div>" +
+          '<div class="order-body">' +
+          '<div class="order-section"><div class="section-title">Items to make / ship</div>' + itemsHtml +
+          '<div class="totals">' + payRows + "</div></div>" +
+          '<div class="order-section"><div class="section-title">Customer &amp; delivery</div>' +
+          '<div class="customer-name">' + esc(customer.name || "Customer") + "</div>" +
+          '<div class="customer-lines">' +
+          (phone ? "<div>Phone: +91 " + esc(phone) + "</div>" : "") +
+          (email ? '<div>Email: <a href="mailto:' + esc(email) + '">' + esc(email) + "</a></div>" : "") +
+          '<div>Address: ' + esc(address || "\u2014") + "</div>" +
+          "</div>" +
+          (customerLinks.length ? '<div class="pill-row">' + customerLinks.join("") + "</div>" : "") +
+          emailLine +
+          "</div></div>" +
+          '<div class="order-foot">' +
+          '<div class="pay-meta">' +
+          (order.paymentId ? "Cashfree Payment ID: " + esc(order.paymentId) : "Cashfree Payment ID: not available yet") +
+          (order.paymentMethod ? " &middot; " + esc(order.paymentMethod) : "") +
+          "</div>" +
+          '<div class="order-actions">' + actions + "</div>" +
+          "</div></article>"
+        );
+      }
+
+      function renderList() {
+        const list = visibleOrders();
+        if (!orders.length) {
+          ordersList.innerHTML =
+            '<div class="empty"><strong>No checkout orders saved yet.</strong>When a customer starts checkout and pays, their full order will appear here automatically.</div>';
+          return;
+        }
+        if (!list.length) {
+          ordersList.innerHTML =
+            '<div class="empty"><strong>No orders in this view.</strong>Try another filter or clear the search box.</div>';
+          return;
+        }
+        ordersList.innerHTML = list.map(orderCard).join("");
+      }
+
+      function renderAll() {
+        renderConfig();
+        renderStats();
+        renderFilters();
+        renderList();
+      }
+
+      async function loadOrders() {
+        const data = await api();
+        orders = Array.isArray(data.orders) ? data.orders : [];
+        config = data.config || {};
+        renderAll();
+      }
+
+      async function refreshPending(auto) {
+        if (syncing) return;
+        syncing = true;
+        refreshBtn.disabled = true;
+        if (!auto) showStatus("Checking recent pending payments with Cashfree...");
+        try {
+          const result = await api({ action: "refresh-pending", limit: 10 });
+          await loadOrders();
+          if (result.checked === 0) {
+            if (!auto) showStatus("Orders refreshed. No pending payments to check.");
+          } else if (result.paid > 0) {
+            showStatus("Checked " + result.checked + " pending order(s) \u2014 " + result.paid + " newly confirmed paid.");
+          } else {
+            showStatus("Checked " + result.checked + " pending order(s) \u2014 none newly paid.");
+          }
+        } catch (error) {
+          if (!auto) showStatus(error.message || "Could not refresh pending payments.", true);
+        } finally {
+          syncing = false;
+          refreshBtn.disabled = false;
+        }
+      }
+
+      async function maybeAutoSync() {
+        if (autoSyncDone) return;
+        autoSyncDone = true;
+        if (orders.some((order) => order.status === "PENDING")) {
+          await refreshPending(true);
+        }
+      }
+
+      async function enterDashboard() {
+        await loadOrders();
+        loginView.hidden = true;
+        dashboardView.hidden = false;
+        loginError.textContent = "";
+        maybeAutoSync();
+      }
+
+      loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const key = keyInput.value.trim();
+        if (!key) {
+          loginError.textContent = "Enter the dashboard access key.";
+          return;
+        }
+        loginError.textContent = "";
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Checking...";
+        adminKey = key;
+        try {
+          await enterDashboard();
+          sessionStorage.setItem(KEY_STORAGE, key);
+          keyInput.value = "";
+        } catch (error) {
+          adminKey = "";
+          sessionStorage.removeItem(KEY_STORAGE);
+          loginError.textContent = error.message || "Could not open the dashboard.";
+        } finally {
+          loginBtn.disabled = false;
+          loginBtn.textContent = "Open Orders";
+        }
+      });
+
+      signoutBtn.addEventListener("click", () => {
+        adminKey = "";
+        orders = [];
+        config = {};
+        autoSyncDone = false;
+        sessionStorage.removeItem(KEY_STORAGE);
+        keyInput.value = "";
+        showLogin("");
+      });
+
+      refreshBtn.addEventListener("click", async () => {
+        if (syncing) return;
+        try {
+          await loadOrders();
+          if (orders.some((order) => order.status === "PENDING")) {
+            await refreshPending(false);
+          } else {
+            showStatus("Orders refreshed.");
+          }
+        } catch (error) {
+          if (error.status === 401) {
+            sessionStorage.removeItem(KEY_STORAGE);
+            showLogin(error.message);
+            return;
+          }
+          showStatus(error.message || "Could not refresh orders.", true);
+        }
+      });
+
+      statsEl.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-stat-filter]");
+        if (!button) return;
+        activeFilter = button.getAttribute("data-stat-filter");
+        renderStats();
+        renderFilters();
+        renderList();
+      });
+
+      filtersEl.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-filter]");
+        if (!button) return;
+        activeFilter = button.getAttribute("data-filter");
+        renderStats();
+        renderFilters();
+        renderList();
+      });
+
+      searchInput.addEventListener("input", () => {
+        searchQuery = searchInput.value;
+        renderList();
+      });
+
+      ordersList.addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const action = button.getAttribute("data-action");
+        const orderRef = button.getAttribute("data-ref");
+        if (!orderRef) return;
+
+        if (action === "toggle-fulfilled") {
+          const fulfilled = button.getAttribute("data-value") === "1";
+          button.disabled = true;
+          try {
+            const result = await api({ action: "mark-fulfilled", orderRef: orderRef, fulfilled: fulfilled });
+            const index = orders.findIndex((order) => order.orderRef === orderRef);
+            if (index >= 0 && result.order) orders[index] = result.order;
+            renderAll();
+            showStatus(orderRef + " marked as " + (fulfilled ? "fulfilled." : "to fulfill."));
+          } catch (error) {
+            button.disabled = false;
+            if (error.status === 401) {
+              sessionStorage.removeItem(KEY_STORAGE);
+              showLogin(error.message);
+              return;
+            }
+            showStatus(error.message || "Could not update this order.", true);
+          }
+          return;
+        }
+
+        if (action === "resend-email") {
+          button.disabled = true;
+          const originalText = button.textContent;
+          button.textContent = "Sending...";
+          try {
+            const result = await api({ action: "resend-email", orderRef: orderRef });
+            showStatus(result.message || "Email alert sent.");
+            await loadOrders();
+          } catch (error) {
+            if (error.status === 401) {
+              sessionStorage.removeItem(KEY_STORAGE);
+              showLogin(error.message);
+              return;
+            }
+            showStatus(error.message || "Could not send the email alert.", true);
+            try {
+              await loadOrders();
+            } catch (ignored) {
+              button.disabled = false;
+              button.textContent = originalText;
+            }
+          }
+          return;
+        }
+      });
+
+      (async function boot() {
+        const stored = sessionStorage.getItem(KEY_STORAGE) || "";
+        if (!stored) {
+          showLogin("");
+          return;
+        }
+        adminKey = stored;
+        try {
+          await enterDashboard();
+        } catch (error) {
+          adminKey = "";
+          sessionStorage.removeItem(KEY_STORAGE);
+          showLogin(error.message || "Please enter the dashboard access key again.");
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

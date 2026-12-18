@@ -6,8 +6,14 @@
  * trusted to declare a payment successful.
  */
 import { cashfreeConfig, cashfreeError, cashfreeFetch, json, safeOrderId } from "../_lib/cashfree.js";
+import {
+  mapCashfreeOrderStatus,
+  markOrderPaid,
+  sendPaidOrderAlert,
+  updateOrderStatus,
+} from "../_lib/orders.js";
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, ctx }) {
   const config = cashfreeConfig(env);
 
   if (!config.configured) {
@@ -59,10 +65,41 @@ export async function onRequestGet({ request, env }) {
       }
     }
 
+    const storedOrderRef = String(data?.order_id || orderId);
+    try {
+      if (paid) {
+        const paymentId = String(payment?.cf_payment_id || "");
+        const paymentAmount =
+          payment?.payment_amount == null ? null : Number(payment.payment_amount);
+        await markOrderPaid(env, {
+          orderRef: storedOrderRef,
+          paymentId,
+          paymentStatus: String(payment?.payment_status || "SUCCESS"),
+          paymentMethod: String(payment?.payment_group || ""),
+          paidAmount: paymentAmount == null ? Number(data?.order_amount || 0) : paymentAmount,
+          paidAt: String(payment?.payment_time || ""),
+          orderStatus,
+        });
+        const alertTask = sendPaidOrderAlert(env, storedOrderRef).catch((error) => {
+          console.error("Paid order alert task failed:", storedOrderRef, error && error.message);
+        });
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(alertTask);
+        else await alertTask;
+      } else {
+        await updateOrderStatus(env, {
+          orderRef: storedOrderRef,
+          status: mapCashfreeOrderStatus(orderStatus),
+          paymentStatus: orderStatus,
+        });
+      }
+    } catch (error) {
+      console.error("Could not save payment status:", storedOrderRef, error && error.message);
+    }
+
     return json({
       ok: true,
       paid,
-      orderId: String(data?.order_id || orderId),
+      orderId: storedOrderRef,
       orderStatus,
       orderAmount: Number(data?.order_amount || 0),
       currency: String(data?.order_currency || "INR"),
