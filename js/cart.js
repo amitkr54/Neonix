@@ -220,8 +220,26 @@
     const baseOrigin = siteOrigin();
     return (Array.isArray(order?.items) ? order.items : [])
       .map((it) => {
-        const previewUrl = it.image ? new URL(it.image.split("?")[0], baseOrigin + "/").href : "";
-        return `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}${previewUrl ? `\n  Preview: ${previewUrl}` : ""}`;
+        let itemUrl = "";
+        try {
+          const parsed = new URL(String(it.url || ""), baseOrigin + "/");
+          if (parsed.origin === baseOrigin) itemUrl = parsed.href;
+        } catch {
+          itemUrl = "";
+        }
+        let previewUrl = "";
+        try {
+          if (it.image) previewUrl = new URL(it.image.split("?")[0], baseOrigin + "/").href;
+        } catch {
+          previewUrl = "";
+        }
+        const isDesigner = /\/custom-neon-sign\.html(?:\?|$)/.test(itemUrl);
+        const isCustomPackage = /\/custom-neon-package\.html(?:\?|$)/.test(itemUrl);
+        let linkLine = "";
+        if (isDesigner) linkLine = `\n  Design: ${itemUrl}`;
+        else if (isCustomPackage) linkLine = `\n  Product: ${itemUrl}`;
+        else if (previewUrl) linkLine = `\n  Preview: ${previewUrl}`;
+        return `• ${it.name} (${it.size}, ${it.color}${it.customText ? `, Text: ${it.customText}` : ""}) × ${it.qty} = ${rupees(it.price * it.qty)}${linkLine}`;
       })
       .join("\n");
   }
