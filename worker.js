@@ -450,6 +450,17 @@ export class OrdersStore extends DurableObject {
   }
 }
 
+function privateAdminResponse(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -470,14 +481,14 @@ export default {
     }
 
     if (url.pathname === "/api/admin/orders") {
-      if (request.method === "GET") return adminOrdersGet({ request, env, ctx });
-      if (request.method === "POST") return adminOrdersPost({ request, env, ctx });
-      return json({ ok: false, error: "Method not allowed." }, 405);
+      if (request.method === "GET") return privateAdminResponse(await adminOrdersGet({ request, env, ctx }));
+      if (request.method === "POST") return privateAdminResponse(await adminOrdersPost({ request, env, ctx }));
+      return privateAdminResponse(json({ ok: false, error: "Method not allowed." }, 405));
     }
 
     if (url.pathname === "/api/admin/order-preview") {
-      if (request.method === "GET") return adminOrderPreviewGet({ request, env, ctx });
-      return json({ ok: false, error: "Method not allowed." }, 405);
+      if (request.method === "GET") return privateAdminResponse(await adminOrderPreviewGet({ request, env, ctx }));
+      return privateAdminResponse(json({ ok: false, error: "Method not allowed." }, 405));
     }
 
     if (url.pathname.startsWith("/api/")) {
