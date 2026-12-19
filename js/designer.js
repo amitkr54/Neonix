@@ -1489,16 +1489,36 @@
         ctx.drawImage(coreCv, 0, 0);
         ctx.restore();
       } else {
-        ctx.save();
-        ctx.globalAlpha = 0.42;
+        // Flatten all glyphs into one opaque mask first. Script fonts overlap their
+        // connectors; drawing the translucent white core directly would paint those
+        // overlaps twice and leave bright white streaks inside the tube.
+        const c = tubeCanvases;
+        if (!c.flatCore) c.flatCore = document.createElement("canvas");
+        if (c.flatCore.width !== W || c.flatCore.height !== Hh) {
+          c.flatCore.width = W;
+          c.flatCore.height = Hh;
+        }
+        const cg = c.flatCore.getContext("2d");
+        cg.setTransform(1, 0, 0, 1, 0, 0);
+        cg.globalCompositeOperation = "source-over";
+        cg.globalAlpha = 1;
+        cg.clearRect(0, 0, W, Hh);
+        cg.setTransform(...T);
+        cg.fillStyle = "#ffffff";
         items.forEach((it) => {
           if (it.kind === "icon") {
             const sil = silhouette(it, "#ffffff");
-            ctx.drawImage(sil, it.cx - it.w / 2, it.cy - it.h / 2, it.w, it.h);
+            cg.drawImage(sil, it.cx - it.w / 2, it.cy - it.h / 2, it.w, it.h);
           } else {
-            drawFill(it, 0);
+            const { x, y } = textAt(it);
+            setupText(cg, it);
+            fillLine(cg, it, x, y);
           }
         });
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 0.42;
+        ctx.drawImage(c.flatCore, 0, 0);
         ctx.restore();
       }
     } else {
