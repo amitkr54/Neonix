@@ -24,6 +24,10 @@
   X-Robots-Tag: noindex, nofollow, noarchive
 
 # Private orders dashboard: never cache or index
+/api/admin/order-preview
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /admin-orders
   Cache-Control: private, no-store
   X-Robots-Tag: noindex, nofollow, noarchive

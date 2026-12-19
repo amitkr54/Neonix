@@ -144,6 +144,17 @@
     .item-name { font-weight: 800; font-size: 0.94rem; }
     .item-meta { color: var(--muted); font-size: 0.83rem; margin-top: 3px; line-height: 1.5; }
     .item-text { color: #374151; font-size: 0.83rem; margin-top: 3px; }
+    .item-preview {
+      margin-top: 8px; width: min(100%, 280px); border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--line); background: #0f0f1a;
+    }
+    .item-preview.static { background: #f7f6fb; }
+    .item-preview img { display: block; width: 100%; height: auto; }
+    .item-preview-note {
+      padding: 20px 12px; text-align: center; color: #d1d5db; font-size: 0.78rem; background: #0f0f1a;
+    }
+    .item-preview-note.err { color: #fecaca; }
+    .item-preview-caption { width: min(100%, 280px); margin-top: 4px; font-size: 0.72rem; color: var(--muted); }
     .item-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 0.85rem; }
     .item-line strong { white-space: nowrap; }
     .muted { color: var(--muted); font-size: 0.86rem; }
@@ -272,6 +283,8 @@
       let syncing = false;
       let autoSyncDone = false;
       let statusTimer = null;
+      const previewUrlCache = new Map();
+      const previewLoading = new Map();
 
       function esc(value) {
         return String(value == null ? "" : value)
@@ -317,6 +330,15 @@
         return raw.replace(/^\/+/, "");
       }
 
+      function productImageSrc(item) {
+        const raw = safeProductHref(item && item.image);
+        if (!raw) return "";
+        if (String((item && item.id) || "").startsWith("custom-neon-") && raw === "images/logo-neon-og.jpg") {
+          return "";
+        }
+        return "/" + raw.replace(/^\/+/, "");
+      }
+
       function safeHttpUrl(value) {
         const raw = String(value || "").trim();
         if (!/^https?:\/\//i.test(raw)) return "";
@@ -327,6 +349,90 @@
           return "";
         }
         return "";
+      }
+
+      function previewKey(orderRef, itemIndex) {
+        return String(orderRef) + ":" + String(itemIndex);
+      }
+
+      function previewBoxes(key) {
+        return Array.from(ordersList.querySelectorAll("[data-preview-ref]")).filter((box) => {
+          return (
+            previewKey(box.getAttribute("data-preview-ref"), box.getAttribute("data-preview-item")) === key
+          );
+        });
+      }
+
+      function showPreviewInBox(box, url) {
+        const img = box.querySelector("img");
+        const note = box.querySelector(".item-preview-note");
+        if (!img) return;
+        img.src = url;
+        img.hidden = false;
+        if (note) note.remove();
+        box.classList.add("ready");
+      }
+
+      function failPreviewBox(box, message) {
+        const note = box.querySelector(".item-preview-note");
+        if (note) {
+          note.textContent = message || "Preview image unavailable";
+          note.classList.add("err");
+        }
+      }
+
+      async function loadPreview(orderRef, itemIndex) {
+        const key = previewKey(orderRef, itemIndex);
+        if (previewUrlCache.has(key)) {
+          const cached = previewUrlCache.get(key);
+          previewBoxes(key).forEach((box) => (cached ? showPreviewInBox(box, cached) : failPreviewBox(box)));
+          return;
+        }
+        if (previewLoading.has(key)) return previewLoading.get(key);
+        const task = (async () => {
+          try {
+            const response = await fetch(
+              "/api/admin/order-preview?orderRef=" +
+                encodeURIComponent(orderRef) +
+                "&item=" +
+                encodeURIComponent(itemIndex),
+              {
+                headers: { Authorization: "Bearer " + adminKey },
+                cache: "no-store",
+              }
+            );
+            if (!response.ok) throw new Error("Preview image unavailable (" + response.status + ")");
+            const blob = await response.blob();
+            if (!/^image\/(png|jpeg)$/.test(blob.type)) throw new Error("Unsupported preview image.");
+            const url = URL.createObjectURL(blob);
+            previewUrlCache.set(key, url);
+            previewBoxes(key).forEach((box) => showPreviewInBox(box, url));
+          } catch (error) {
+            previewUrlCache.set(key, null);
+            previewBoxes(key).forEach((box) => failPreviewBox(box));
+          } finally {
+            previewLoading.delete(key);
+          }
+        })();
+        previewLoading.set(key, task);
+        return task;
+      }
+
+      function hydratePreviews() {
+        ordersList.querySelectorAll("[data-preview-ref]").forEach((box) => {
+          const ref = box.getAttribute("data-preview-ref");
+          const item = box.getAttribute("data-preview-item");
+          if (!ref || item == null) return;
+          loadPreview(ref, item);
+        });
+      }
+
+      function clearPreviewCache() {
+        previewUrlCache.forEach((url) => {
+          if (url) URL.revokeObjectURL(url);
+        });
+        previewUrlCache.clear();
+        previewLoading.clear();
       }
 
       function showStatus(message, isError) {
@@ -502,7 +608,7 @@
         return '<span class="badge gray">' + esc(order.status || "Unknown") + "</span>";
       }
 
-      function itemHtml(item) {
+      function itemHtml(item, index, order) {
         const qty = Number(item.qty) || 1;
         const price = Number(item.price) || 0;
         const lineTotal = price * qty;
@@ -515,6 +621,22 @@
         const custom = item.customText
           ? '<div class="item-text"><strong>Custom text:</strong> ' + esc(item.customText) + "</div>"
           : "";
+        const previews = order && Array.isArray(order.previews) ? order.previews : [];
+        const hasPreview = previews.some((entry) => Number(entry && entry.itemIndex) === index);
+        const imageSrc = productImageSrc(item);
+        const previewHtml = hasPreview
+          ? '<div class="item-preview" data-preview-ref="' +
+            esc(order.orderRef || "") +
+            '" data-preview-item="' +
+            esc(index) +
+            '"><div class="item-preview-note">Loading preview...</div><img alt="Customer neon sign preview" loading="lazy" hidden /></div>' +
+            '<div class="item-preview-caption">Customer design preview &middot; saved with order</div>'
+          : imageSrc
+            ? '<div class="item-preview static"><img src="' +
+              esc(imageSrc) +
+              '" alt="Product reference image" loading="lazy" /></div>' +
+              '<div class="item-preview-caption">Product reference image</div>'
+            : "";
         const href = safeProductHref(item.url);
         const link = href
           ? '<div style="margin-top:4px"><a href="' + esc(href) + '" target="_blank" rel="noopener" style="font-size:0.8rem">View product page</a></div>'
@@ -525,6 +647,7 @@
           (meta ? '<div class="item-meta">' + meta + "</div>" : "") +
           custom +
           '<div class="item-meta">Qty: ' + esc(qty) + " &times; " + esc(money(price)) + "</div>" +
+          previewHtml +
           link +
           "</div>"
         );
@@ -550,7 +673,7 @@
         const waUrl = phone.length === 10 ? "https://wa.me/91" + phone + "?text=" + waMessage : "";
 
         const itemsHtml = items.length
-          ? items.map(itemHtml).join("")
+          ? items.map((item, index) => itemHtml(item, index, order)).join("")
           : '<div class="muted">Item details were not saved for this order (it may predate order tracking or have been created without cart items).</div>';
 
         let emailLine = "";
@@ -641,6 +764,7 @@
           return;
         }
         ordersList.innerHTML = list.map(orderCard).join("");
+        hydratePreviews();
       }
 
       function renderAll() {
@@ -726,6 +850,7 @@
         orders = [];
         config = {};
         autoSyncDone = false;
+        clearPreviewCache();
         sessionStorage.removeItem(KEY_STORAGE);
         keyInput.value = "";
         showLogin("");

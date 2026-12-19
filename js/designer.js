@@ -2638,7 +2638,10 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
     const buildCartItem = () => {
       const m = calcMetrics();
       const items = curItems && curItems.length ? curItems : layoutItems();
-      const dims = boardDims(items);
+      const ppi = effPpi(m.size) || curPpi;
+      const box = unionBox(items);
+      const dims = box && ppi ? dimsFromBox(box, ppi, items) : { widthIn: 0, heightIn: 0, widthCm: 0, heightCm: 0 };
+      applyAreaPricing(m, box && ppi ? dims : null);
       const font = byId(C.fonts, state.fontId);
       const color = byId(C.colors, state.colorId);
       const icon = state.iconId ? byId(C.icons, state.iconId) : null;
@@ -2654,15 +2657,20 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
           return "custom-neon-sign.html";
         }
       })();
+      const preview =
+        window.NEONIX_CART && typeof window.NEONIX_CART.canvasPreviewDataUrl === "function"
+          ? window.NEONIX_CART.canvasPreviewDataUrl($("sign-canvas"))
+          : "";
       return {
         id: "custom-neon-" + (state.fontId || "design") + "-" + (state.sizeId || "small"),
         name: "Custom LED Neon Sign",
-        price: Math.max(0, Math.round(m.total)),
+        price: Math.max(0, Math.round(m.price)),
         size: `${m.size.label} (${dims.widthIn}" × ${dims.heightIn}")`,
         color: color.name,
         customText,
         image: "images/logo-neon-og.jpg",
         url: relUrl,
+        preview,
         qty: 1,
       };
     };

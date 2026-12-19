@@ -19,6 +19,52 @@ export const DEFAULT_NOTIFY_EMAILS = [
 export const DEFAULT_ORDER_FROM_EMAIL = "Neonix Orders <orders@signageworks.in>";
 export const SITE_URL = "https://neon.signageworks.in";
 const ORDER_DO_NAME = "neonix-orders";
+export const MAX_PREVIEW_DATA_URL_CHARS = 360000;
+export const MAX_PREVIEW_BASE64_CHARS = 350000;
+const MAX_PREVIEW_BYTES = Math.floor((MAX_PREVIEW_BASE64_CHARS * 3) / 4);
+const MIN_PREVIEW_BYTES = 64;
+
+function normalizePreviewMime(value) {
+  const mime = String(value || "").trim().toLowerCase();
+  if (mime === "image/png" || mime === "image/jpeg") return mime;
+  if (mime === "image/jpg") return "image/jpeg";
+  return "";
+}
+
+function base64DecodedBytes(data) {
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return Math.floor((data.length * 3) / 4) - padding;
+}
+
+function normalizePreviewBase64(value, maxChars = MAX_PREVIEW_BASE64_CHARS) {
+  const data = String(value || "").replace(/\s+/g, "");
+  if (!data || data.length > maxChars || data.length % 4 !== 0) return "";
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return "";
+  const bytes = base64DecodedBytes(data);
+  if (bytes < MIN_PREVIEW_BYTES || bytes > MAX_PREVIEW_BYTES) return "";
+  return data;
+}
+
+export function parsePreviewDataUrl(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_PREVIEW_DATA_URL_CHARS) return null;
+  const match = /^data:(image\/(?:png|jpeg|jpg));base64,([A-Za-z0-9+/=\s]+)$/.exec(trimmed);
+  if (!match) return null;
+  const mime = normalizePreviewMime(match[1]);
+  if (!mime) return null;
+  const data = normalizePreviewBase64(match[2]);
+  if (!data) return null;
+  return { mime, data, bytes: base64DecodedBytes(data) };
+}
+
+export function parseStoredPreview(mime, data) {
+  const normalizedMime = normalizePreviewMime(mime);
+  if (!normalizedMime) return null;
+  const clean = normalizePreviewBase64(data);
+  if (!clean) return null;
+  return { mime: normalizedMime, data: clean, bytes: base64DecodedBytes(clean) };
+}
 
 export function cleanLine(value, maxLength) {
   return String(value == null ? "" : value)
@@ -65,17 +111,21 @@ export function isOrderRef(value) {
 export function normalizeOrderSnapshot(payload, { orderRef, amount, payMode }) {
   const rawItems = Array.isArray(payload?.items) ? payload.items.slice(0, 20) : [];
   const items = rawItems
-    .map((item) => ({
-      id: cleanLine(item?.id, 80),
-      name: cleanLine(item?.name, 180) || "Item",
-      price: toMoney(item?.price),
-      size: cleanLine(item?.size, 120),
-      color: cleanLine(item?.color, 80),
-      customText: cleanLine(item?.customText, 300),
-      image: cleanLine(item?.image, 240),
-      url: cleanLine(item?.url, 240),
-      qty: Math.max(1, Math.min(50, Math.trunc(Number(item?.qty) || 1))),
-    }))
+    .map((item) => {
+      const preview = parsePreviewDataUrl(item?.preview);
+      return {
+        id: cleanLine(item?.id, 80),
+        name: cleanLine(item?.name, 180) || "Item",
+        price: toMoney(item?.price),
+        size: cleanLine(item?.size, 120),
+        color: cleanLine(item?.color, 80),
+        customText: cleanLine(item?.customText, 300),
+        image: cleanLine(item?.image, 240),
+        url: cleanLine(item?.url, 240),
+        preview: preview ? `data:${preview.mime};base64,${preview.data}` : "",
+        qty: Math.max(1, Math.min(50, Math.trunc(Number(item?.qty) || 1))),
+      };
+    })
     .filter((item) => item.name);
 
   const customer = payload?.customer && typeof payload.customer === "object" ? payload.customer : {};
@@ -182,6 +232,14 @@ export async function listOrders(env, limit = 250) {
   return orderStoreRequest(env, `/list?limit=${encodeURIComponent(limit)}`, { method: "GET" });
 }
 
+export async function getOrderPreview(env, orderRef, itemIndex) {
+  return orderStoreRequest(
+    env,
+    `/preview?orderRef=${encodeURIComponent(orderRef)}&item=${encodeURIComponent(itemIndex)}`,
+    { method: "GET" }
+  );
+}
+
 export async function listPendingOrders(env, limit = 15) {
   return orderStoreRequest(env, `/pending-list?limit=${encodeURIComponent(limit)}`, { method: "GET" });
 }
@@ -230,6 +288,17 @@ function itemPreviewUrl(item) {
   return `${SITE_URL}/${raw.replace(/^\/+/, "")}`;
 }
 
+function itemImageUrl(item) {
+  const raw = String(item?.image || "").trim();
+  if (!raw || raw.startsWith("data:") || raw.startsWith("//") || raw.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(raw)) {
+    return "";
+  }
+  if (String(item?.id || "").startsWith("custom-neon-") && raw === "images/logo-neon-og.jpg") {
+    return "";
+  }
+  return `${SITE_URL}/${raw.replace(/^\/+/, "")}`;
+}
+
 function locationPreviewUrl(location) {
   const raw = String(location || "").trim();
   return /^https?:\/\//i.test(raw) ? raw : "";
@@ -273,16 +342,49 @@ export function buildOrderEmail(order, env = {}) {
   const waNumber = digitsOnly(customer.phone).length === 10 ? `91${digitsOnly(customer.phone)}` : "";
   const subject = `New PAID order ${order.orderRef} \u2014 ${formatMoney(amountPaid)} \u2014 ${itemsSummary(items)}`;
 
-  const itemLines = items.length
-    ? items
-        .map((item) => {
+  const previewByIndex = new Map();
+  if (Array.isArray(order.previews)) {
+    order.previews.forEach((entry) => {
+      const index = Number(entry?.itemIndex);
+      if (!Number.isInteger(index) || index < 0) return;
+      const parsed = parseStoredPreview(entry?.mime, entry?.data) || parsePreviewDataUrl(entry?.dataUrl);
+      if (parsed) previewByIndex.set(index, parsed);
+    });
+  }
+
+  const safeRef = String(order.orderRef || "order").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) || "order";
+  const attachments = [];
+  const emailItems = items.map((item, index) => {
+    const preview = previewByIndex.get(index) || parsePreviewDataUrl(item?.preview);
+    const pageUrl = itemPreviewUrl(item);
+    const imageUrl = itemImageUrl(item);
+    const ext = preview ? (preview.mime === "image/png" ? "png" : "jpg") : "";
+    const attachmentFilename = preview ? `neonix-${safeRef}-item-${index + 1}-preview.${ext}` : "";
+    const contentId = preview ? `neonix-order-${index + 1}-preview` : "";
+    if (preview) {
+      attachments.push({
+        filename: attachmentFilename,
+        content: preview.data,
+        content_type: preview.mime,
+        content_id: contentId,
+      });
+    }
+    return { item, index, preview, pageUrl, imageUrl, attachmentFilename, contentId };
+  });
+
+  const itemLines = emailItems.length
+    ? emailItems
+        .map(({ item, preview, pageUrl, imageUrl, attachmentFilename }) => {
           const qty = Number(item.qty) || 1;
           const lineTotal = toMoney(Number(item.price) * qty);
           const options = [item.size, item.color, item.customText ? `Custom text: ${item.customText}` : ""]
             .filter(Boolean)
             .join(", ");
-          const url = itemPreviewUrl(item);
-          return `- ${qty} \u00d7 ${item.name}${options ? ` (${options})` : ""} \u2014 ${formatMoney(lineTotal)}${url ? `\n  Preview: ${url}` : ""}`;
+          const details = [];
+          if (preview) details.push(`  Preview image attached: ${attachmentFilename}`);
+          if (pageUrl) details.push(`  Product / design page: ${pageUrl}`);
+          else if (imageUrl && !preview) details.push(`  Product image: ${imageUrl}`);
+          return `- ${qty} \u00d7 ${item.name}${options ? ` (${options})` : ""} \u2014 ${formatMoney(lineTotal)}${details.length ? `\n${details.join("\n")}` : ""}`;
         })
         .join("\n")
     : "- Order item details were not available in the saved order record.";
@@ -317,9 +419,9 @@ export function buildOrderEmail(order, env = {}) {
     "Keep this order reference/payment ID for your records before fabrication or shipping.",
   ];
 
-  const itemRows = items.length
-    ? items
-        .map((item) => {
+  const itemRows = emailItems.length
+    ? emailItems
+        .map(({ item, preview, pageUrl, imageUrl, attachmentFilename, contentId }) => {
           const qty = Number(item.qty) || 1;
           const lineTotal = toMoney(Number(item.price) * qty);
           const meta = [
@@ -329,12 +431,17 @@ export function buildOrderEmail(order, env = {}) {
           ]
             .filter(Boolean)
             .join(" &middot; ");
-          const preview = itemPreviewUrl(item);
+          const imageBlock = preview
+            ? `<div style="margin-top:8px"><img src="cid:${escapeHtml(contentId)}" alt="Customer custom neon sign preview" width="240" style="display:block;width:240px;max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:10px" /><div style="margin-top:4px;font-size:11px;color:#6b7280;line-height:1.4">Customer design preview &middot; attached as ${escapeHtml(attachmentFilename)} &middot; verify wording and colour before fabrication</div></div>`
+            : imageUrl
+              ? `<div style="margin-top:8px"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(item.name || "Product image")}" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:10px" /><div style="margin-top:4px;font-size:11px;color:#6b7280">Product reference image</div></div>`
+              : "";
           return `<tr>
             <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
               <div style="font-weight:700;color:#111827">${escapeHtml(item.name)}</div>
               ${meta ? `<div style="margin-top:4px;font-size:12px;color:#4b5563;line-height:1.5">${meta}</div>` : ""}
-              ${preview ? `<div style="margin-top:4px;font-size:12px"><a href="${escapeHtml(preview)}" style="color:#0f766e">View product page</a></div>` : ""}
+              ${imageBlock}
+              ${pageUrl ? `<div style="margin-top:6px;font-size:12px"><a href="${escapeHtml(pageUrl)}" style="color:#0f766e">View product / design page</a></div>` : ""}
             </td>
             <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top">${qty}</td>
             <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;text-align:right;white-space:nowrap;vertical-align:top">${escapeHtml(formatMoney(lineTotal))}</td>
@@ -387,7 +494,7 @@ export function buildOrderEmail(order, env = {}) {
   </div>
 </body></html>`;
 
-  return {
+  const message = {
     from: resolveFromEmail(env),
     to: recipients,
     replyTo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email || "") ? customer.email : "",
@@ -395,6 +502,8 @@ export function buildOrderEmail(order, env = {}) {
     text: textLines.join("\n"),
     html,
   };
+  if (attachments.length) message.attachments = attachments;
+  return message;
 }
 
 async function sendOrderEmail(env, order) {
@@ -419,6 +528,9 @@ async function sendOrderEmail(env, order) {
     text: message.text,
   };
   if (message.replyTo) payload.reply_to = message.replyTo;
+  if (Array.isArray(message.attachments) && message.attachments.length) {
+    payload.attachments = message.attachments;
+  }
 
   const resendUrl =
     String((env && env.RESEND_API_URL) || "").trim() || "https://api.resend.com/emails";
@@ -531,6 +643,7 @@ export function orderRowToRecord(row) {
     notifyError: String(row.notify_error || ""),
     customer: data && typeof data.customer === "object" && data.customer ? data.customer : {},
     items: data && Array.isArray(data.items) ? data.items : [],
+    previews: [],
     unmatched: Boolean(data && data.unmatched),
   };
 }

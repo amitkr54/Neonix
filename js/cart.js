@@ -7,6 +7,160 @@
   const STORAGE_KEY = "neonix_cart_v1";
   const PENDING_ORDER_KEY = "neonix_pending_order_v1";
   const C = window.NEON_CONFIG || {};
+  const MAX_PREVIEW_DATA_URL = 340000;
+  const NEON_COLOR_HEX = {
+    "warm white": "#FFCC7A",
+    "cool white": "#F4F7FF",
+    white: "#FDFFFF",
+    "hot pink": "#E80A80",
+    pink: "#E80A80",
+    "ice blue": "#63C0D3",
+    "light blue": "#63C0D3",
+    blue: "#0000FF",
+    "royal blue": "#0000FF",
+    green: "#029A47",
+    "emerald green": "#3DDC84",
+    purple: "#835098",
+    orange: "#EF7A1E",
+    red: "#E31E23",
+    yellow: "#FFEE01",
+    "golden yellow": "#FFD84A",
+  };
+
+  function sanitizePreview(value) {
+    if (typeof value !== "string") return "";
+    const raw = value.trim();
+    if (!raw || raw.length > MAX_PREVIEW_DATA_URL) return "";
+    return /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : "";
+  }
+
+  function previewFromCanvas(canvas) {
+    if (!canvas || !canvas.width || !canvas.height) return "";
+    try {
+      const make = (maxDim, quality) => {
+        const scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+        const w = Math.max(1, Math.round(canvas.width * scale));
+        const h = Math.max(1, Math.round(canvas.height * scale));
+        const out = document.createElement("canvas");
+        out.width = w;
+        out.height = h;
+        const g = out.getContext("2d");
+        if (!g) return "";
+        const bg = g.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, "#15121f");
+        bg.addColorStop(0.55, "#0c0b14");
+        bg.addColorStop(1, "#07070d");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, w, h);
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        g.drawImage(canvas, 0, 0, w, h);
+        return out.toDataURL("image/jpeg", quality);
+      };
+      let url = make(1100, 0.82);
+      if (url.length > MAX_PREVIEW_DATA_URL) url = make(900, 0.78);
+      if (url.length > MAX_PREVIEW_DATA_URL) url = make(700, 0.72);
+      return url.length <= MAX_PREVIEW_DATA_URL ? sanitizePreview(url) : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function colorHexFor(name) {
+    const key = String(name || "").trim().toLowerCase();
+    if (NEON_COLOR_HEX[key]) return NEON_COLOR_HEX[key];
+    const match = (C.colors || []).find((c) => String(c.name || "").toLowerCase() === key);
+    return match && match.hex ? match.hex : "#FFCC7A";
+  }
+
+  function customTextPreviewDataUrl({ customText, color }) {
+    const text = String(customText || "").trim();
+    if (!text) return "";
+    try {
+      const W = 1000;
+      const H = 640;
+      const out = document.createElement("canvas");
+      out.width = W;
+      out.height = H;
+      const g = out.getContext("2d");
+      if (!g) return "";
+      const hex = colorHexFor(color);
+      const bg = g.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#15121f");
+      bg.addColorStop(0.55, "#0c0b14");
+      bg.addColorStop(1, "#07070d");
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+      const fam = '"RomanceDelighterBold", "DancingScriptSemiBold", "Segoe Script", cursive';
+      const maxTextWidth = W * 0.82;
+      const words = text.split(/\s+/).filter(Boolean);
+      const setFont = (size) => {
+        g.font = `700 ${size}px ${fam}`;
+      };
+      const wrapAt = (size) => {
+        setFont(size);
+        if (text.length <= 18 && g.measureText(text).width <= maxTextWidth) return [text];
+        const result = [];
+        let line = "";
+        words.forEach((word) => {
+          const candidate = line ? `${line} ${word}` : word;
+          if (g.measureText(candidate).width <= maxTextWidth || !line) {
+            line = candidate;
+          } else {
+            result.push(line);
+            line = word;
+          }
+        });
+        if (line) result.push(line);
+        return result.slice(0, 3);
+      };
+      let fontSize = 54;
+      let lines = [text];
+      for (let size = 160; size >= 54; size -= 6) {
+        setFont(size);
+        const candidateLines = wrapAt(size);
+        const widest = Math.max(...candidateLines.map((line) => g.measureText(line).width));
+        const totalHeight = candidateLines.length * size * 1.18;
+        fontSize = size;
+        lines = candidateLines;
+        if (widest <= maxTextWidth && totalHeight <= H * 0.62) break;
+      }
+      setFont(fontSize);
+      const lineHeight = fontSize * 1.18;
+      const startY = H / 2 - ((lines.length - 1) * lineHeight) / 2;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      lines.forEach((line, index) => {
+        const y = startY + index * lineHeight;
+        g.save();
+        g.shadowColor = hex;
+        g.shadowBlur = 52;
+        g.fillStyle = hex;
+        g.fillText(line, W / 2, y);
+        g.shadowBlur = 26;
+        g.fillText(line, W / 2, y);
+        g.restore();
+        g.save();
+        g.globalAlpha = 0.66;
+        g.fillStyle = "#ffffff";
+        g.fillText(line, W / 2, y);
+        g.restore();
+      });
+      g.save();
+      g.globalAlpha = 0.72;
+      g.font = "500 24px Arial, sans-serif";
+      g.fillStyle = "#d1d5db";
+      g.textAlign = "center";
+      g.textBaseline = "alphabetic";
+      g.fillText("Custom wording preview \u00b7 Neonix", W / 2, H - 38);
+      g.restore();
+      let url = out.toDataURL("image/jpeg", 0.82);
+      if (url.length > MAX_PREVIEW_DATA_URL) url = out.toDataURL("image/jpeg", 0.72);
+      return url.length <= MAX_PREVIEW_DATA_URL ? sanitizePreview(url) : "";
+    } catch {
+      return "";
+    }
+  }
 
   function rupees(n) {
     return "\u20B9" + Math.round(Number(n) || 0).toLocaleString("en-IN");
@@ -116,7 +270,16 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      /* ignore quota errors */
+      try {
+        const slim = items.map((item) => {
+          if (!item || !item.preview) return item;
+          const { preview, ...rest } = item;
+          return rest;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+      } catch {
+        /* ignore quota errors */
+      }
     }
     updateBadge();
   }
@@ -131,12 +294,15 @@
 
   function addItem(item) {
     const items = loadCart();
-    const key = [item.id, item.size || "", item.color || "", item.customText || ""].join("|");
+    const preview = sanitizePreview(item.preview);
+    const key = [item.id, item.size || "", item.color || "", item.customText || "", item.url || ""].join("|");
     const existing = items.find(
-      (it) => [it.id, it.size || "", it.color || "", it.customText || ""].join("|") === key
+      (it) =>
+        [it.id, it.size || "", it.color || "", it.customText || "", it.url || ""].join("|") === key
     );
     if (existing) {
       existing.qty = (Number(existing.qty) || 1) + (Number(item.qty) || 1);
+      if (preview) existing.preview = preview;
     } else {
       items.push({
         id: item.id || item.name,
@@ -147,6 +313,7 @@
         customText: item.customText || "",
         image: item.image || "images/logo-neon-og.jpg",
         url: item.url || location.pathname.split("/").pop() || "shop.html",
+        preview,
         qty: Number(item.qty) || 1,
       });
     }
@@ -222,6 +389,12 @@
         };
       }
 
+      function readSpSelectionWithPreview() {
+        const item = readSpSelection();
+        if (item.customText) item.preview = customTextPreviewDataUrl(item);
+        return item;
+      }
+
       if (quoteWrap && !quoteWrap.querySelector(".js-add-cart")) {
         const addBtn = document.createElement("button");
         addBtn.type = "button";
@@ -248,13 +421,13 @@
         syncDisabled();
 
         addBtn.addEventListener("click", () => {
-          const item = readSpSelection();
+          const item = readSpSelectionWithPreview();
           if (!item.price) return;
           addItem(item);
           showToast(item.name);
         });
         buyBtn.addEventListener("click", () => {
-          const item = readSpSelection();
+          const item = readSpSelectionWithPreview();
           if (!item.price) return;
           addItem(item);
           location.href = "checkout.html";
@@ -367,7 +540,7 @@
         .map(
           (it, idx) => `
           <div class="checkout-item">
-            <img src="${esc(it.image)}" alt="${esc(it.name)}" />
+            <img src="${esc(sanitizePreview(it.preview) || it.image)}" alt="${esc(it.name)}" />
             <div>
               <h3><a href="${esc(it.url)}">${esc(it.name)}</a></h3>
               <div class="checkout-item-meta">
@@ -536,7 +709,11 @@
         const order = {
           orderRef,
           customer,
-          items: items.map((item) => ({ ...item })),
+          items: items.map((item) => {
+            const copy = { ...item };
+            delete copy.preview;
+            return copy;
+          }),
           mode,
           payable,
           grandTotal,
@@ -873,7 +1050,26 @@
       render();
     }
 
-  window.NEONIX_CART = { loadCart, addItem, setQty, removeItem, clear, count, subtotal, updateBadge };
+  window.NEONIX_CART = {
+    loadCart,
+    addItem,
+    setQty,
+    removeItem,
+    clear,
+    count,
+    subtotal,
+    updateBadge,
+    canvasPreviewDataUrl: previewFromCanvas,
+    customTextPreviewDataUrl,
+  };
+
+  try {
+    if (document.fonts && typeof document.fonts.load === "function") {
+      document.fonts.load('700 120px "RomanceDelighterBold"').catch(() => {});
+    }
+  } catch {
+    /* font preload is optional */
+  }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {

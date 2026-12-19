@@ -11,6 +11,7 @@ import { cashfreeConfig, cashfreeError, cashfreeFetch, json } from "../_lib/cash
 import {
   SITE_URL,
   emailAlertsConfigured,
+  getOrderPreview,
   isOrderRef,
   listOrders,
   listPendingOrders,
@@ -84,6 +85,15 @@ async function requireAdmin(request, env) {
 
 function requestTimeout(ms = 10000) {
   return typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
+}
+
+function base64ToBytes(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
 }
 
 async function fetchVerifiedPayment(config, orderRef) {
@@ -236,6 +246,43 @@ export async function onRequestGet({ request, env }) {
       },
       502
     );
+  }
+}
+
+export async function onRequestPreviewGet({ request, env }) {
+  const auth = await requireAdmin(request, env);
+  if (auth.response) return auth.response;
+
+  const url = new URL(request.url);
+  const orderRef = String(url.searchParams.get("orderRef") || "").trim();
+  const rawItem = String(url.searchParams.get("item") || "").trim();
+  if (!isOrderRef(orderRef) || !/^\d{1,2}$/.test(rawItem)) {
+    return json({ ok: false, error: "Invalid preview request." }, 400);
+  }
+  const itemIndex = Number(rawItem);
+
+  try {
+    const data = await getOrderPreview(env, orderRef, itemIndex);
+    const preview = data && data.preview ? data.preview : null;
+    if (!preview || !preview.data) {
+      return json({ ok: false, error: "Preview not found." }, 404);
+    }
+    const mime = preview.mime === "image/png" ? "image/png" : preview.mime === "image/jpeg" ? "image/jpeg" : "";
+    if (!mime) return json({ ok: false, error: "Preview type is not supported." }, 415);
+    const bytes = base64ToBytes(String(preview.data));
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        "Content-Type": mime,
+        "Content-Length": String(bytes.length),
+        "Cache-Control": "private, no-store",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+      },
+    });
+  } catch (error) {
+    const message = (error && error.message) || "Could not load the preview image.";
+    const status = /not found/i.test(message) ? 404 : 502;
+    return json({ ok: false, error: message }, status);
   }
 }
 

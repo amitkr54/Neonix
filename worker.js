@@ -5,6 +5,7 @@ import { onRequestPost as cashfreeWebhook } from "./functions/api/cashfree-webho
 import {
   onRequestGet as adminOrdersGet,
   onRequestPost as adminOrdersPost,
+  onRequestPreviewGet as adminOrderPreviewGet,
 } from "./functions/api/admin-orders.js";
 import {
   cleanLine,
@@ -12,6 +13,7 @@ import {
   orderRowToRecord,
   ordersStoreError,
   ordersStoreJson,
+  parsePreviewDataUrl,
   toMoney,
 } from "./functions/_lib/orders.js";
 
@@ -53,6 +55,16 @@ export class OrdersStore extends DurableObject {
     `);
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at DESC)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)");
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS order_previews (
+        order_ref TEXT NOT NULL,
+        item_index INTEGER NOT NULL,
+        mime TEXT NOT NULL,
+        data TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (order_ref, item_index)
+      )
+    `);
   }
 
   getRow(orderRef) {
@@ -63,8 +75,39 @@ export class OrdersStore extends DurableObject {
     );
   }
 
-  getRecord(orderRef) {
-    return orderRowToRecord(this.getRow(orderRef));
+  getPreviewRows(orderRef, { withData = false } = {}) {
+    const rows = this.sql
+      .exec(
+        withData
+          ? "SELECT item_index, mime, data FROM order_previews WHERE order_ref = ? ORDER BY item_index"
+          : "SELECT item_index, mime FROM order_previews WHERE order_ref = ? ORDER BY item_index",
+        orderRef
+      )
+      .toArray();
+    return rows.map((row) => ({
+      itemIndex: Number(row.item_index),
+      mime: String(row.mime),
+      ...(withData ? { data: String(row.data) } : {}),
+    }));
+  }
+
+  getPreviewMetaByOrder() {
+    const rows = this.sql
+      .exec("SELECT order_ref, item_index, mime FROM order_previews ORDER BY order_ref, item_index")
+      .toArray();
+    const map = new Map();
+    rows.forEach((row) => {
+      const ref = String(row.order_ref);
+      if (!map.has(ref)) map.set(ref, []);
+      map.get(ref).push({ itemIndex: Number(row.item_index), mime: String(row.mime) });
+    });
+    return map;
+  }
+
+  getRecord(orderRef, { previewData = false } = {}) {
+    const record = orderRowToRecord(this.getRow(orderRef));
+    if (record) record.previews = this.getPreviewRows(orderRef, { withData: previewData });
+    return record;
   }
 
   handlePending(body) {
@@ -73,16 +116,28 @@ export class OrdersStore extends DurableObject {
 
     const existing = this.getRow(orderRef);
     if (existing && existing.status === "PAID") {
-      return ordersStoreJson({ ok: true, order: orderRowToRecord(existing), skipped: "paid" });
+      return ordersStoreJson({ ok: true, order: this.getRecord(orderRef), skipped: "paid" });
     }
 
     const now = new Date().toISOString();
     const orderTotal = toMoney(body.orderTotal);
     const payable = toMoney(body.payable);
     const mode = body.mode === "advance50" ? "advance50" : "full";
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const items = rawItems.map((item) => {
+      if (!item || typeof item !== "object") return {};
+      const copy = { ...item };
+      delete copy.preview;
+      return copy;
+    });
+    const previews = [];
+    rawItems.forEach((item, index) => {
+      const parsed = parsePreviewDataUrl(item && item.preview);
+      if (parsed) previews.push({ itemIndex: index, mime: parsed.mime, data: parsed.data });
+    });
     const data = JSON.stringify({
       customer: body.customer && typeof body.customer === "object" ? body.customer : {},
-      items: Array.isArray(body.items) ? body.items : [],
+      items,
     });
 
     if (existing) {
@@ -114,6 +169,18 @@ export class OrdersStore extends DurableObject {
         data
       );
     }
+
+    this.sql.exec("DELETE FROM order_previews WHERE order_ref = ?", orderRef);
+    previews.forEach((preview) => {
+      this.sql.exec(
+        "INSERT INTO order_previews (order_ref, item_index, mime, data, created_at) VALUES (?, ?, ?, ?, ?)",
+        orderRef,
+        preview.itemIndex,
+        preview.mime,
+        preview.data,
+        now
+      );
+    });
 
     return ordersStoreJson({ ok: true, order: this.getRecord(orderRef) });
   }
@@ -189,7 +256,7 @@ export class OrdersStore extends DurableObject {
     const existing = this.getRow(orderRef);
     if (!existing) return ordersStoreJson({ ok: true, found: false });
     if (existing.status === "PAID") {
-      return ordersStoreJson({ ok: true, order: orderRowToRecord(existing), skipped: "paid" });
+      return ordersStoreJson({ ok: true, order: this.getRecord(orderRef), skipped: "paid" });
     }
 
     const allowed = ["PENDING", "EXPIRED", "TERMINATED", "FAILED"];
@@ -212,7 +279,13 @@ export class OrdersStore extends DurableObject {
     const rows = this.sql
       .exec("SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", limit)
       .toArray();
-    return ordersStoreJson({ ok: true, orders: rows.map(orderRowToRecord) });
+    const previewMap = this.getPreviewMetaByOrder();
+    const orders = rows.map((row) => {
+      const record = orderRowToRecord(row);
+      if (record) record.previews = previewMap.get(record.orderRef) || [];
+      return record;
+    });
+    return ordersStoreJson({ ok: true, orders });
   }
 
   handlePendingList(url) {
@@ -224,7 +297,31 @@ export class OrdersStore extends DurableObject {
         limit
       )
       .toArray();
-    return ordersStoreJson({ ok: true, orders: rows.map(orderRowToRecord) });
+    return ordersStoreJson({ ok: true, orders: rows.map((row) => this.getRecord(row.order_ref)) });
+  }
+
+  handlePreview(url) {
+    const orderRef = String(url.searchParams.get("orderRef") || "").trim();
+    const rawItem = String(url.searchParams.get("item") || "").trim();
+    if (!isOrderRef(orderRef)) return ordersStoreError("Invalid order reference.");
+    if (!/^\d{1,2}$/.test(rawItem)) return ordersStoreError("Invalid preview item.");
+    const itemIndex = Number(rawItem);
+    const row = this.sql
+      .exec(
+        "SELECT item_index, mime, data FROM order_previews WHERE order_ref = ? AND item_index = ?",
+        orderRef,
+        itemIndex
+      )
+      .toArray()[0];
+    if (!row) return ordersStoreError("Preview not found.", 404);
+    return ordersStoreJson({
+      ok: true,
+      preview: {
+        itemIndex: Number(row.item_index),
+        mime: String(row.mime),
+        data: String(row.data),
+      },
+    });
   }
 
   handleClaimNotify(body) {
@@ -258,7 +355,11 @@ export class OrdersStore extends DurableObject {
       new Date(nowMs).toISOString(),
       orderRef
     );
-    return ordersStoreJson({ ok: true, claimed: true, order: this.getRecord(orderRef) });
+    return ordersStoreJson({
+      ok: true,
+      claimed: true,
+      order: this.getRecord(orderRef, { previewData: true }),
+    });
   }
 
   handleNotifyResult(body) {
@@ -331,6 +432,9 @@ export class OrdersStore extends DurableObject {
       case "/pending-list":
         if (request.method !== "GET") return ordersStoreError("Method not allowed.", 405);
         return this.handlePendingList(url);
+      case "/preview":
+        if (request.method !== "GET") return ordersStoreError("Method not allowed.", 405);
+        return this.handlePreview(url);
       case "/claim-notify":
         if (request.method !== "POST") return ordersStoreError("Method not allowed.", 405);
         return this.handleClaimNotify(body);
@@ -368,6 +472,11 @@ export default {
     if (url.pathname === "/api/admin/orders") {
       if (request.method === "GET") return adminOrdersGet({ request, env, ctx });
       if (request.method === "POST") return adminOrdersPost({ request, env, ctx });
+      return json({ ok: false, error: "Method not allowed." }, 405);
+    }
+
+    if (url.pathname === "/api/admin/order-preview") {
+      if (request.method === "GET") return adminOrderPreviewGet({ request, env, ctx });
       return json({ ok: false, error: "Method not allowed." }, 405);
     }
 
