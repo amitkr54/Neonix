@@ -19,10 +19,6 @@
 /images/*
   Cache-Control: public, max-age=7776000, stale-while-revalidate=604800
 
-# Keep the temporary payment-test product out of search indexes
-/test-payment.html
-  X-Robots-Tag: noindex, nofollow, noarchive
-
 # Private orders dashboard: never cache or index
 /api/admin/order-preview
   Cache-Control: private, no-store

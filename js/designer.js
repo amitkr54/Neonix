@@ -60,17 +60,6 @@
   let curItems = [];
   let curPpi = 1;
 
-  // Temporary ₹1 custom-neon payment test gate. Remove after testing.
-  const ONE_RUPEE_TEST_KEY = "neonix-1rupee-7c4a91e6";
-  const isOneRupeeTestMode = () => {
-    try {
-      const query = new URLSearchParams(location.search);
-      return query.get("test_price") === "1" && query.get("test_key") === ONE_RUPEE_TEST_KEY;
-    } catch {
-      return false;
-    }
-  };
-
   // Lightweight local history for undo/redo and browser-local saved drafts.
   const HISTORY_LIMIT = 40;
   let history = [];
@@ -2571,16 +2560,6 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
     const powerBtn = $("power-btn");
     const copyBtn = $("copy-link-btn");
     const statusEl = $("copy-status");
-    const testPriceMode = isOneRupeeTestMode();
-    if (testPriceMode) {
-      if (statusEl) statusEl.textContent = "₹1 custom neon payment test mode is active. Cart price will be ₹1.";
-      const addBtn = $("designer-add-cart");
-      if (addBtn) addBtn.textContent = "Add to Cart – ₹1 Test";
-      const buyBtn = $("designer-buy-now");
-      if (buyBtn) buyBtn.textContent = "Buy Now – ₹1 Test";
-      const mobileBuy = $("mobile-buy-btn");
-      if (mobileBuy) mobileBuy.textContent = "Buy Now – ₹1 Test";
-    }
 
     $("designer-undo")?.addEventListener("click", () => stepHistory(-1));
     $("designer-redo")?.addEventListener("click", () => stepHistory(1));
@@ -2682,11 +2661,10 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
         window.NEONIX_CART && typeof window.NEONIX_CART.canvasPreviewDataUrl === "function"
           ? window.NEONIX_CART.canvasPreviewDataUrl($("sign-canvas"))
           : "";
-      const normalPrice = Math.max(0, Math.round(m.price));
       return {
-        id: (testPriceMode ? "test-custom-neon-" : "custom-neon-") + (state.fontId || "design") + "-" + (state.sizeId || "small"),
-        name: testPriceMode ? "Custom LED Neon Sign – ₹1 Test" : "Custom LED Neon Sign",
-        price: testPriceMode ? (normalPrice > 0 ? 1 : 0) : normalPrice,
+        id: "custom-neon-" + (state.fontId || "design") + "-" + (state.sizeId || "small"),
+        name: "Custom LED Neon Sign",
+        price: Math.max(0, Math.round(m.price)),
         size: `${m.size.label} (${dims.widthIn}" × ${dims.heightIn}")`,
         color: color.name,
         customText,
@@ -2700,11 +2678,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
       const item = buildCartItem();
       if (!item.price || !window.NEONIX_CART) return;
       window.NEONIX_CART.addItem(item);
-      if (statusEl) {
-        statusEl.textContent = testPriceMode
-          ? "Added your ₹1 test custom neon sign to cart."
-          : "Added your custom neon sign to cart.";
-      }
+      if (statusEl) statusEl.textContent = "Added your custom neon sign to cart.";
     });
     const buyCustomNow = () => {
       const item = buildCartItem();
