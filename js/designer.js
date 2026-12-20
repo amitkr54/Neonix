@@ -1589,7 +1589,10 @@
       el.tabIndex = 0;
       el.setAttribute("role", "button");
       el.setAttribute("aria-pressed", String(state.sel === it.id));
-      el.setAttribute("aria-label", `${it.label}${state.sel === it.id ? ", selected" : ""}. Press Enter or Space to select. Use arrow keys to move; Shift plus arrow for larger movement; Alt plus arrow to resize.`);
+      const editHint = it.kind === "text" ? " Double-click or double-tap to edit text." : "";
+      el.setAttribute("aria-label", `${it.label}${state.sel === it.id ? ", selected" : ""}. Press Enter or Space to select. Use arrow keys to move; Shift plus arrow for larger movement; Alt plus arrow to resize.${editHint}`);
+      if (it.kind === "text") el.title = "Double-click or double-tap to edit text";
+      else el.removeAttribute("title");
       const info = el.querySelector(".sel-info");
       const smallIn = it.kind === "text" && it.minG && curPpi ? it.minG / curPpi : null;
       if (info) info.textContent = state.sel === it.id && curPpi ? `${it.label} · ${(it.h / curPpi).toFixed(1)}" tall${smallIn ? ` · smallest letter ${smallIn.toFixed(1)}"` : ""}${it.sy > 1 ? ` · height +${Math.round((it.sy - 1) * 100)}%` : ""}` : "";
@@ -1697,6 +1700,25 @@
     const stage = $("preview-stage");
     if (!layer || !stage) return;
 
+    let lastTextTap = null;
+    const editTextLine = (id) => {
+      const match = /^l(\d+)$/.exec(id || "");
+      const textEl = $("neon-text");
+      if (!match || !textEl) return;
+      const idx = Number(match[1]);
+      const lines = String(textEl.value || "").split("\n");
+      if (idx < 0 || idx >= lines.length) return;
+      let start = 0;
+      for (let i = 0; i < idx; i++) start += lines[i].length + 1;
+      state.sel = id;
+      renderColorControls();
+      queueFrame();
+      try { textEl.focus({ preventScroll: true }); } catch (err) { textEl.focus(); }
+      try { textEl.setSelectionRange(start, start + lines[idx].length); } catch (_) {}
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      textEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    };
+
     layer.addEventListener("pointerdown", (e) => {
       const hit = e.target.closest(".line-hit");
       if (!hit) return;
@@ -1704,6 +1726,19 @@
       const it = curItems.find((i) => i.id === id);
       if (!it) return;
       const handle = e.target.closest(".h");
+      if (!handle && it.kind === "text") {
+        const now = performance.now();
+        const last = lastTextTap;
+        if (!gesture && last && last.id === id && now - last.t <= 500 && Math.hypot(e.clientX - last.x, e.clientY - last.y) <= 32) {
+          lastTextTap = null;
+          e.preventDefault();
+          editTextLine(id);
+          return;
+        }
+        lastTextTap = gesture ? null : { id, t: now, x: e.clientX, y: e.clientY };
+      } else {
+        lastTextTap = null;
+      }
       state.sel = id;
       try { hit.focus({ preventScroll: true }); } catch (err) { hit.focus(); }
       renderColorControls();
@@ -1744,6 +1779,7 @@
         // a plain click/tap only selects; real editing starts after a few pixels of movement
         if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 3) return;
         g.moved = true;
+        lastTextTap = null;
         if (g.type !== "stretch") state.dirty = true;
       }
       const prev = { ...rec };

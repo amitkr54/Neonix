@@ -1540,12 +1540,15 @@ button { cursor: pointer; }
 
 /* v1.9.23 designer productivity controls */
 .designer-heading-row { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
-.designer-history-tools { display:flex; flex-wrap:wrap; gap:.4rem; width:100%; }
+.designer-history-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; width:100%; }
 .designer-history-tools .btn { min-height:36px; }
+.designer-history-tools .designer-icon-btn { width:36px; min-width:36px; height:36px; padding:0; display:inline-grid; place-items:center; flex:none; }
+.designer-history-tools .designer-icon-btn svg { width:16px; height:16px; pointer-events:none; }
 .designer-history-tools .btn:disabled { opacity:.42; cursor:not-allowed; }
 @media (max-width:600px) {
-  .designer-history-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .designer-history-tools .btn { width:100%; padding:.55rem .35rem; font-size:.76rem; }
+  .designer-history-tools { display:flex; flex-wrap:wrap; gap:.35rem; }
+  .designer-history-tools .btn { padding:.45rem .55rem; font-size:.72rem; }
+  .designer-history-tools .designer-icon-btn { width:36px; min-width:36px; height:36px; padding:0; }
 }
 
 /* Selected neon colour name note */
