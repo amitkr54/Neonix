@@ -1708,13 +1708,16 @@
       const idx = Number(match[1]);
       const lines = String(textEl.value || "").split("\n");
       if (idx < 0 || idx >= lines.length) return;
-      let start = 0;
-      for (let i = 0; i < idx; i++) start += lines[i].length + 1;
+      let caret = 0;
+      for (let i = 0; i < idx; i++) caret += lines[i].length + 1;
+      caret += lines[idx].length;
       state.sel = id;
       renderColorControls();
       queueFrame();
       try { textEl.focus({ preventScroll: true }); } catch (err) { textEl.focus(); }
-      try { textEl.setSelectionRange(start, start + lines[idx].length); } catch (_) {}
+      // Keep the wording intact: place a collapsed caret at the end of the tapped line,
+      // never select the line (which would make the next keystroke replace/delete it).
+      try { textEl.setSelectionRange(caret, caret); } catch (_) {}
       const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       textEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     };
