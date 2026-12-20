@@ -257,7 +257,48 @@ body{background:radial-gradient(ellipse at 50% -20%,rgba(81,31,117,.16),transpar
   .nx-home-pick-list{gap:.65rem}
   .nx-home-checkrow{min-height:48px;padding:.5rem .95rem .5rem .8rem;gap:.6rem}
   .nx-home-checkrow .nx-home-row-label{font-size:.92rem}
+  .nx-home-logo-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:2rem}
+  .nx-home-logo-actions{flex-direction:row;flex-wrap:wrap}
+  .nx-home-logo-actions .nx-home-cta-pill{width:auto}
+  .nx-home-order-cta .nx-home-cta-pill{width:auto;min-width:240px}
 }
+
+/* Logo CTA, 3-step order & FAQ bands (dark obsidian + pink/cyan palette) */
+.nx-home-logo-grid{display:grid;gap:1.25rem}
+.nx-home-logo-actions{display:flex;flex-direction:column;gap:.65rem}
+.nx-home-cta-pill{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.82rem 1.35rem;font-weight:700}
+.nx-home-logo-card{border:1px solid rgba(255,255,255,.16);border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#151722,#0d0f17);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.nx-home-logo-card img{display:block;width:100%;height:auto}
+
+.nx-home-steps{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:1.5rem 0 1.25rem;text-align:center}
+.nx-home-steps::before{content:"";position:absolute;top:17px;left:16.6%;right:16.6%;height:1px;background:linear-gradient(90deg,rgba(255,38,159,.45),rgba(0,217,255,.5),rgba(255,38,159,.45));z-index:0}
+.nx-home-step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:.45rem}
+.nx-home-step-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:.9rem;font-weight:800;color:#fff;background:#0e1018}
+.nx-home-step-pink{border:1.5px solid #ff269f;box-shadow:0 0 14px rgba(255,38,159,.4)}
+.nx-home-step-cyan{border:1.5px solid #00d9ff;box-shadow:0 0 14px rgba(0,217,255,.4)}
+.nx-home-step-ico{display:grid;place-items:center;width:34px;height:34px;margin-top:.15rem}
+.nx-home-step-ico svg{width:28px;height:28px;display:block}
+.nx-home-step-label{color:#f2f3fa;font-size:clamp(.78rem,2.8vw,.92rem);font-weight:600;line-height:1.25}
+.nx-home-order-cta{display:flex;justify-content:center;margin:.25rem 0 1.1rem}
+.nx-home-order-note{display:flex;align-items:flex-start;gap:.65rem;margin:0;padding:.85rem 1rem;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:linear-gradient(145deg,#131520,#0c0e16);color:#aeb2c1;font-size:.86rem;line-height:1.45}
+.nx-home-note-ico{flex:0 0 20px;width:20px;height:20px;color:#ff269f;margin-top:.1rem}
+.nx-home-note-ico svg{width:100%;height:100%;display:block}
+.nx-home-cyan-txt{color:#00d9ff;font-weight:600}
+
+.nx-home-faq-title{position:relative;padding-bottom:.75rem;margin-bottom:.9rem}
+.nx-home-faq-title::after{content:"";position:absolute;left:0;bottom:0;width:72px;height:3px;border-radius:999px;background:linear-gradient(90deg,#00d9ff,#ff269f)}
+.nx-home-faq-list{display:grid;gap:.55rem}
+.nx-home-faq-item{border:1px solid rgba(255,255,255,.12);border-radius:14px;background:linear-gradient(145deg,#151722,#0d0f17);padding:.1rem 1rem;transition:border-color .18s}
+.nx-home-faq-item[open]{border-color:rgba(255,38,159,.45)}
+.nx-home-faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.85rem 0;color:#fff;font-size:clamp(.92rem,3.4vw,1.02rem);font-weight:650;cursor:pointer;list-style:none}
+.nx-home-faq-item summary::-webkit-details-marker{display:none}
+.nx-home-faq-ico{position:relative;flex:0 0 18px;width:18px;height:18px}
+.nx-home-faq-ico::before,.nx-home-faq-ico::after{content:"";position:absolute;top:50%;left:50%;width:12px;height:2px;border-radius:2px;background:#aeb2c1;transform:translate(-50%,-50%);transition:transform .2s,opacity .2s}
+.nx-home-faq-ico::after{transform:translate(-50%,-50%) rotate(90deg)}
+.nx-home-faq-item[open] .nx-home-faq-ico::after{transform:translate(-50%,-50%) rotate(0deg);opacity:0}
+.nx-home-faq-item[open] .nx-home-faq-ico::before{background:#00d9ff}
+.nx-home-faq-item p{margin:0 0 .95rem;color:#c5c8d6;font-size:.9rem;line-height:1.52}
+.nx-home-faq-item a{color:#00d9ff;text-decoration:underline}
 
 @media(max-width:640px){
   .nx-home-band{padding:1.35rem 0 1.45rem}
