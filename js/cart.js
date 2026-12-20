@@ -547,11 +547,9 @@
     if (!root) return;
 
     const states = [
-      "Delhi", "Haryana", "Uttar Pradesh", "Maharashtra", "Karnataka", "Tamil Nadu",
-      "Telangana", "Gujarat", "Rajasthan", "West Bengal", "Punjab", "Chandigarh",
-      "Madhya Pradesh", "Kerala", "Bihar", "Odisha", "Assam", "Andhra Pradesh",
-      "Jharkhand", "Chhattisgarh", "Uttarakhand", "Himachal Pradesh", "Goa",
-      "Jammu and Kashmir", "Puducherry", "Other State / UT",
+      "Delhi",
+      "Haryana (Gurugram / Faridabad)",
+      "Uttar Pradesh (Noida / Ghaziabad)",
     ];
 
     function render() {
