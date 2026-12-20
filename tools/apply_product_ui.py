@@ -35,7 +35,7 @@ CATEGORY_SHORT = {
 
 DEFAULT_POINTS = [
     "Indoor 12V LED neon with acrylic backing",
-    "Power adapter and wall mounting studs included",
+    "Power adapter included",
     "Free digital mockup approval before fabrication",
     "24-month manufacturer warranty on indoor signs",
     "Made to order with delivery across Delhi NCR",

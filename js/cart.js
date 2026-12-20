@@ -8,6 +8,7 @@
   const PENDING_ORDER_KEY = "neonix_pending_order_v1";
   const C = window.NEON_CONFIG || {};
   const MAX_PREVIEW_DATA_URL = 340000;
+  const MAX_FACTORY_PDF_DATA_URL = 1600000;
   const NEON_COLOR_HEX = {
     "warm white": "#FFCC7A",
     "cool white": "#F4F7FF",
@@ -32,6 +33,13 @@
     const raw = value.trim();
     if (!raw || raw.length > MAX_PREVIEW_DATA_URL) return "";
     return /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : "";
+  }
+
+  function sanitizeFactoryPdf(value) {
+    if (typeof value !== "string") return "";
+    const raw = value.trim();
+    if (!raw || raw.length > MAX_FACTORY_PDF_DATA_URL) return "";
+    return /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : "";
   }
 
   function previewFromCanvas(canvas) {
@@ -296,7 +304,16 @@
         });
         localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
       } catch {
-        /* ignore quota errors */
+        try {
+          const minimal = items.map((item) => {
+            if (!item || (!item.preview && !item.factoryPdf)) return item;
+            const { preview, factoryPdf, ...rest } = item;
+            return rest;
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
+        } catch {
+          /* ignore quota errors */
+        }
       }
     }
     updateBadge();
@@ -313,6 +330,7 @@
   function addItem(item) {
     const items = loadCart();
     const preview = sanitizePreview(item.preview);
+    const factoryPdf = sanitizeFactoryPdf(item.factoryPdf);
     const key = [item.id, item.size || "", item.color || "", item.customText || "", item.url || ""].join("|");
     const existing = items.find(
       (it) =>
@@ -321,6 +339,7 @@
     if (existing) {
       existing.qty = (Number(existing.qty) || 1) + (Number(item.qty) || 1);
       if (preview) existing.preview = preview;
+      if (factoryPdf) existing.factoryPdf = factoryPdf;
     } else {
       items.push({
         id: item.id || item.name,
@@ -332,6 +351,7 @@
         image: item.image || "images/logo-neon-og.jpg",
         url: item.url || location.pathname.split("/").pop() || "shop.html",
         preview,
+        factoryPdf,
         qty: Number(item.qty) || 1,
       });
     }
@@ -730,6 +750,7 @@
           items: items.map((item) => {
             const copy = { ...item };
             delete copy.preview;
+            delete copy.factoryPdf;
             return copy;
           }),
           mode,

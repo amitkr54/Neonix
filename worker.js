@@ -13,6 +13,7 @@ import {
   orderRowToRecord,
   ordersStoreError,
   ordersStoreJson,
+  parseFactoryPdfDataUrl,
   parsePreviewDataUrl,
   toMoney,
 } from "./functions/_lib/orders.js";
@@ -65,6 +66,16 @@ export class OrdersStore extends DurableObject {
         PRIMARY KEY (order_ref, item_index)
       )
     `);
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS order_pdfs (
+        order_ref TEXT NOT NULL,
+        item_index INTEGER NOT NULL,
+        mime TEXT NOT NULL,
+        data TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (order_ref, item_index)
+      )
+    `);
   }
 
   getRow(orderRef) {
@@ -104,9 +115,41 @@ export class OrdersStore extends DurableObject {
     return map;
   }
 
-  getRecord(orderRef, { previewData = false } = {}) {
+  getPdfRows(orderRef, { withData = false } = {}) {
+    const rows = this.sql
+      .exec(
+        withData
+          ? "SELECT item_index, mime, data FROM order_pdfs WHERE order_ref = ? ORDER BY item_index"
+          : "SELECT item_index, mime FROM order_pdfs WHERE order_ref = ? ORDER BY item_index",
+        orderRef
+      )
+      .toArray();
+    return rows.map((row) => ({
+      itemIndex: Number(row.item_index),
+      mime: String(row.mime),
+      ...(withData ? { data: String(row.data) } : {}),
+    }));
+  }
+
+  getPdfMetaByOrder() {
+    const rows = this.sql
+      .exec("SELECT order_ref, item_index, mime FROM order_pdfs ORDER BY order_ref, item_index")
+      .toArray();
+    const map = new Map();
+    rows.forEach((row) => {
+      const ref = String(row.order_ref);
+      if (!map.has(ref)) map.set(ref, []);
+      map.get(ref).push({ itemIndex: Number(row.item_index), mime: String(row.mime) });
+    });
+    return map;
+  }
+
+  getRecord(orderRef, { previewData = false, pdfData = false } = {}) {
     const record = orderRowToRecord(this.getRow(orderRef));
-    if (record) record.previews = this.getPreviewRows(orderRef, { withData: previewData });
+    if (record) {
+      record.previews = this.getPreviewRows(orderRef, { withData: previewData });
+      record.pdfs = this.getPdfRows(orderRef, { withData: pdfData });
+    }
     return record;
   }
 
@@ -128,12 +171,20 @@ export class OrdersStore extends DurableObject {
       if (!item || typeof item !== "object") return {};
       const copy = { ...item };
       delete copy.preview;
+      delete copy.factoryPdf;
       return copy;
     });
     const previews = [];
+    const pdfs = [];
     rawItems.forEach((item, index) => {
-      const parsed = parsePreviewDataUrl(item && item.preview);
-      if (parsed) previews.push({ itemIndex: index, mime: parsed.mime, data: parsed.data });
+      const parsedPreview = parsePreviewDataUrl(item && item.preview);
+      if (parsedPreview) {
+        previews.push({ itemIndex: index, mime: parsedPreview.mime, data: parsedPreview.data });
+      }
+      const parsedPdf = parseFactoryPdfDataUrl(item && item.factoryPdf);
+      if (parsedPdf) {
+        pdfs.push({ itemIndex: index, mime: parsedPdf.mime, data: parsedPdf.data });
+      }
     });
     const data = JSON.stringify({
       customer: body.customer && typeof body.customer === "object" ? body.customer : {},
@@ -178,6 +229,17 @@ export class OrdersStore extends DurableObject {
         preview.itemIndex,
         preview.mime,
         preview.data,
+        now
+      );
+    });
+    this.sql.exec("DELETE FROM order_pdfs WHERE order_ref = ?", orderRef);
+    pdfs.forEach((pdf) => {
+      this.sql.exec(
+        "INSERT INTO order_pdfs (order_ref, item_index, mime, data, created_at) VALUES (?, ?, ?, ?, ?)",
+        orderRef,
+        pdf.itemIndex,
+        pdf.mime,
+        pdf.data,
         now
       );
     });
@@ -280,9 +342,13 @@ export class OrdersStore extends DurableObject {
       .exec("SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", limit)
       .toArray();
     const previewMap = this.getPreviewMetaByOrder();
+    const pdfMap = this.getPdfMetaByOrder();
     const orders = rows.map((row) => {
       const record = orderRowToRecord(row);
-      if (record) record.previews = previewMap.get(record.orderRef) || [];
+      if (record) {
+        record.previews = previewMap.get(record.orderRef) || [];
+        record.pdfs = pdfMap.get(record.orderRef) || [];
+      }
       return record;
     });
     return ordersStoreJson({ ok: true, orders });
@@ -358,7 +424,7 @@ export class OrdersStore extends DurableObject {
     return ordersStoreJson({
       ok: true,
       claimed: true,
-      order: this.getRecord(orderRef, { previewData: true }),
+      order: this.getRecord(orderRef, { previewData: true, pdfData: true }),
     });
   }
 

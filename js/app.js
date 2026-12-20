@@ -460,10 +460,19 @@
     });
   }
 
+  function initSiteMobileNav() {
+    document.querySelectorAll("[data-site-more]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("menu-toggle")?.click();
+      });
+    });
+  }
+
   window.SWNeon = { esc, rupees, waUrl };
 
   document.addEventListener("DOMContentLoaded", () => {
     renderHeaderFooter();
+    initSiteMobileNav();
     hydrateConfigFields();
     initHomeCatalog();
     initShop();

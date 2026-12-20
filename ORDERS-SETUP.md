@@ -10,6 +10,7 @@ At checkout, before the customer pays Cashfree, `/api/create-payment` saves a pe
 - Customer name, 10-digit phone, email, full delivery address, PIN code and optional map pin
 - Every cart item: name, size, colour, custom text, quantity, price and product page link
 - Customer design preview image (JPEG/PNG, capped size) for custom designer and custom text package orders, saved in a separate `order_previews` table so order lists stay small
+- Custom designer factory PDF (1:1 mm vector cutting file with CUT + NEON layers, capped size), saved separately in `order_pdfs` so production gets it automatically
 - Order total, payment option (100% online or 50% advance) and amount payable
 
 When Cashfree confirms `PAID` (via browser return to `/api/verify-payment`, the Cashfree webhook, or the dashboard **Refresh** check), the order is marked paid and the email alert is sent once to both addresses:
@@ -19,7 +20,7 @@ When Cashfree confirms `PAID` (via browser return to `/api/verify-payment`, the 
 
 The paid-order info is stored in the `ORDERS` Durable Object (SQLite storage) configured in `wrangler.jsonc`. No manual database or KV namespace setup is required; the first deploy with the included `v1` migration creates it.
 
-Custom neon previews are captured by the customer's browser and attached to the paid-order alert email (inline via `cid:` plus a downloadable attachment). The dashboard loads them securely through the protected `/api/admin/order-preview` endpoint using the `Authorization: Bearer` header, so preview images are never public or cached. Catalog product orders show their product reference image instead.
+Custom neon previews are captured by the customer's browser and attached to the paid-order alert email (inline via `cid:` plus a downloadable attachment). For orders created in the Custom Neon Designer, the browser also generates the factory PDF automatically and the paid-order alert email attaches it as `neonix-<orderRef>-item-<n>-factory.pdf` (1:1 mm, CUT + NEON layers) alongside the preview image, including dashboard **Resend Email Alert**. The dashboard loads previews securely through the protected `/api/admin/order-preview` endpoint using the `Authorization: Bearer` header, so preview images and PDFs are never public or cached. Catalog product orders show their product reference image instead.
 
 ## Required Cloudflare settings
 
@@ -104,7 +105,8 @@ What the dashboard shows:
 5. Confirm:
    - The order appears in **To fulfill** with all item/customer details.
    - Both email addresses receive the paid-order alert.
-   - For a custom neon / custom text order, the customer preview image appears inline in the email, is attached to the email, and is shown in the dashboard.
+   - For a custom neon designer order, the customer preview image appears inline in the email, and the email attaches both the preview image and the factory PDF (`neonix-<orderRef>-item-<n>-factory.pdf`, 1:1 mm, CUT + NEON layers). The preview is also shown in the dashboard.
+   - For a custom text package order, the customer preview image is attached and shown in the dashboard.
    - The dashboard shows **Email alert sent**.
    - **Mark as Fulfilled** moves it to **Fulfilled**.
 6. If email did not arrive, check the order's error message and the Resend dashboard for delivery/domain status.

@@ -115,3 +115,24 @@ body{background:radial-gradient(ellipse at 50% -20%,rgba(81,31,117,.16),transpar
 .nav-cats a[href="bedroom-neon-signs.html"]{--cat-color:#b071ff;--cat-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18v-8M21 18v-8M3 14h18M5 10h6a2 2 0 0 1 2 2v2H5zM13 10h4a2 2 0 0 1 2 2v2h-6z'/%3E%3C/svg%3E")}
 .nav-cats a[href="name-neon-signs.html"]{--cat-color:#ff4bad;--cat-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='none'%3E%3Cpath d='m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z'/%3E%3C/svg%3E")}
 .nav-cats a[href="spiritual-neon-signs.html"]{--cat-color:#ffb52e;--cat-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21h16M6 21v-8h12v8M3 13h18M6 13l6-5 6 5M12 8V4M9 21v-4h6v4M8 4h8'/%3E%3C/svg%3E")}
+
+/* v2.1.6 - shared mobile bottom navigation on every public page */
+.pdp-mobile-nav{display:none}
+@media(max-width:960px){
+ body{padding-bottom:calc(4.25rem + 64px)}
+ .wa-float{bottom:calc(.95rem + 64px)}
+ .cart-toast{bottom:calc(24px + 64px)}
+ .page-designer{padding-bottom:calc(5rem + 64px)}
+ .mobile-order-bar{bottom:64px}
+ .pdp-mobile-nav{position:fixed;right:0;bottom:0;left:0;z-index:82;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:64px;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid rgba(255,255,255,.1);background:#090a11}
+ .pdp-mobile-nav a,.pdp-mobile-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:0;border:0;background:none;color:#c8cbd6;font-size:.62rem;font-weight:600}
+ .pdp-mobile-nav svg{width:20px;height:20px}
+ .pdp-mobile-nav a:hover,.pdp-mobile-nav button:hover{color:#ff2ea6}
+ .pdp-page .wa-float{display:none}
+}
+/* Dismissible designer limit notification */
+.limit-note{display:flex;align-items:flex-start;gap:.55rem;width:max-content;max-width:min(90%,460px);padding:.5rem .55rem .5rem .85rem;text-align:left}
+.limit-note-text{flex:1 1 auto;min-width:0}
+.limit-note-close{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:-.12rem 0 0;padding:0;border:1px solid rgba(255,255,255,.22);border-radius:7px;background:rgba(255,255,255,.12);color:#fff;font:700 1.05rem/1 system-ui,sans-serif;cursor:pointer;pointer-events:none}
+.limit-note.show .limit-note-close{pointer-events:auto}
+.limit-note-close:hover,.limit-note-close:focus-visible{background:rgba(255,255,255,.24);outline:2px solid rgba(255,46,166,.75);outline-offset:1px}

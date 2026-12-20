@@ -24,6 +24,7 @@
   const ICON_GAP = 0.18; // gap between icon and text block, fraction of BASE
   const LINE_GAP = 0.2; // clear space between lines at spacing 1.0, as a fraction of the font size
   const REF_TEXT = "Hgjpyk|"; // reference glyphs: tallest ascender / deepest descender of the font
+  const DEFAULT_TEXT = "Your Text";
   const MAX_LINES = 3;
   const MAX_LINE_CHARS = 22; // max characters (incl. spaces) on one line
   const clampText = (t) => String(t).split(/\r?\n/).slice(0, MAX_LINES).map((l) => Array.from(l).slice(0, MAX_LINE_CHARS).join("")).join("\n");
@@ -33,7 +34,7 @@
   const MAX_STRETCH = 1.2; // height-only stretch limit (+20%)
 
   const state = {
-    text: "Your Text",
+    text: DEFAULT_TEXT,
     fontId: (C.fonts.find((f) => f.id === "Harmonia") || C.fonts[0]).id,
     colorId: C.colors[0].id, // default colour for all items
     itemColors: {}, // optional per-line / icon colour overrides
@@ -529,13 +530,13 @@
     const items = [];
     let lines = visibleLines();
     const icon = state.iconId ? byId(C.icons, state.iconId) : null;
-    if (!lines.length && !(icon && icon.file)) lines = [{ id: "l0", idx: 0, text: "Start typing..." }];
+    if (!lines.length && !(icon && icon.file)) lines = [{ id: "l0", idx: 0, text: DEFAULT_TEXT }];
     lines.forEach((l) => {
       const s = (state.layout[l.id] && state.layout[l.id].s) || 1;
       const ref = measureLine(REF_TEXT, s, fam);
       const sy = state.stretch[l.id] || 1;
       const m = measureLine(l.text, s, fam);
-      let minG = l.text.startsWith("Start typing") ? null : (smallestGlyphH(l.text, fam) || 0) * s || null;
+      let minG = (smallestGlyphH(l.text, fam) || 0) * s || null;
       let plan = { f: 1, trim: 0 };
       if (sy > 1) {
         plan = stretchPlan(sy, m.h, s, fam);
@@ -1610,13 +1611,20 @@
   }
 
   let noteTimer = null;
+  function hideNote() {
+    clearTimeout(noteTimer);
+    const n = $("limit-note");
+    if (n) n.classList.remove("show");
+  }
   function showNote(msg) {
     const n = $("limit-note");
     if (!n) return;
-    n.textContent = msg;
+    const text = $("limit-note-text");
+    if (text) text.textContent = msg;
+    else n.textContent = msg;
     n.classList.add("show");
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => n.classList.remove("show"), 2200);
+    noteTimer = setTimeout(hideNote, 2200);
   }
 
   /* ------------------------------------------------------------------------------------------
@@ -2125,7 +2133,7 @@
     }
 
     if (waBtn) {
-      const textItems = items.filter((it) => it.kind === "text" && !it.text.startsWith("Start typing"));
+      const textItems = items.filter((it) => it.kind === "text");
       const lineHeights = textItems.map((it) => `${(it.h / curPpi).toFixed(1)}"`).join(" / ");
       const msg = [
         `Hi ${C.brand}, I'd like to order a Custom LED Neon Sign:`,
@@ -2142,7 +2150,7 @@
         textItems.length > 1 ? `• Alignment: ${state.align}` : "",
         state.dirty ? "• Layout was adjusted by the customer (open the design link to see it)" : "",
         `• Backboard: ${m.board.label} (Clear Acrylic)${joined ? " (one smooth outer outline joining all lines / words)" : ""}`,
-        `• Add-ons: ${m.addons.length ? m.addons.map((a) => `${a.label} (+${H.rupees(a.amount)})`).join(", ") : "None (indoor 12V + wall studs included)"}`,
+        `• Add-ons: ${m.addons.length ? m.addons.map((a) => `${a.label} (+${H.rupees(a.amount)})`).join(", ") : "None (indoor 12V + power adapter included)"}`,
         state.note.trim() ? `• Note: ${state.note.trim()}` : "",
         `• Estimated Price: ${formatted}`,
         `• Design Link: ${shareUrl()}`,
@@ -2561,6 +2569,28 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
     return out;
   }
 
+  const FACTORY_PDF_MAX_DATA_URL_CHARS = 1600000;
+  function factoryPdfDataUrl() {
+    try {
+      const f = buildFactoryData();
+      if (!f) return "";
+      const bytes = new TextEncoder().encode(pdfFromFactory(f));
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      const url = `data:application/pdf;base64,${btoa(binary)}`;
+      if (url.length > FACTORY_PDF_MAX_DATA_URL_CHARS) {
+        console.warn("Factory PDF is larger than the attachment limit.");
+        return "";
+      }
+      return url;
+    } catch (err) {
+      console.error("Factory PDF generation failed", err);
+      return "";
+    }
+  }
+
   function dxfFromFactory(f) {
     const out = [];
     const add = (c, v) => out.push(String(c), String(v));
@@ -2612,6 +2642,16 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
 
   document.addEventListener("DOMContentLoaded", () => {
     if (!$("neon-text")) return;
+    const noteClose = $("limit-note-close");
+    if (noteClose) {
+      noteClose.addEventListener("pointerdown", (e) => e.stopPropagation());
+      noteClose.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hideNote();
+        noteClose.blur();
+      });
+    }
     loadFromQuery();
 
     const textInput = $("neon-text");
@@ -2730,6 +2770,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
         image: "images/logo-neon-og.jpg",
         url: relUrl,
         preview,
+        factoryPdf: factoryPdfDataUrl(),
         qty: 1,
       };
     };

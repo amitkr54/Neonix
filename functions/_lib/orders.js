@@ -23,6 +23,10 @@ export const MAX_PREVIEW_DATA_URL_CHARS = 360000;
 export const MAX_PREVIEW_BASE64_CHARS = 350000;
 const MAX_PREVIEW_BYTES = Math.floor((MAX_PREVIEW_BASE64_CHARS * 3) / 4);
 const MIN_PREVIEW_BYTES = 64;
+export const MAX_FACTORY_PDF_DATA_URL_CHARS = 1600000;
+export const MAX_FACTORY_PDF_BASE64_CHARS = 1590000;
+const MAX_FACTORY_PDF_BYTES = Math.floor((MAX_FACTORY_PDF_BASE64_CHARS * 3) / 4);
+const MIN_FACTORY_PDF_BYTES = 64;
 
 function normalizePreviewMime(value) {
   const mime = String(value || "").trim().toLowerCase();
@@ -64,6 +68,33 @@ export function parseStoredPreview(mime, data) {
   const clean = normalizePreviewBase64(data);
   if (!clean) return null;
   return { mime: normalizedMime, data: clean, bytes: base64DecodedBytes(clean) };
+}
+
+function normalizeFactoryPdfBase64(value) {
+  const data = String(value || "").replace(/\s+/g, "");
+  if (!data || data.length > MAX_FACTORY_PDF_BASE64_CHARS || data.length % 4 !== 0) return "";
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return "";
+  const bytes = base64DecodedBytes(data);
+  if (bytes < MIN_FACTORY_PDF_BYTES || bytes > MAX_FACTORY_PDF_BYTES) return "";
+  return data;
+}
+
+export function parseFactoryPdfDataUrl(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_FACTORY_PDF_DATA_URL_CHARS) return null;
+  const match = /^data:application\/pdf;base64,([A-Za-z0-9+/=\s]+)$/i.exec(trimmed);
+  if (!match) return null;
+  const data = normalizeFactoryPdfBase64(match[1]);
+  if (!data) return null;
+  return { mime: "application/pdf", data, bytes: base64DecodedBytes(data) };
+}
+
+export function parseStoredFactoryPdf(mime, data) {
+  if (String(mime || "").trim().toLowerCase() !== "application/pdf") return null;
+  const clean = normalizeFactoryPdfBase64(data);
+  if (!clean) return null;
+  return { mime: "application/pdf", data: clean, bytes: base64DecodedBytes(clean) };
 }
 
 export function cleanLine(value, maxLength) {
@@ -113,6 +144,7 @@ export function normalizeOrderSnapshot(payload, { orderRef, amount, payMode }) {
   const items = rawItems
     .map((item) => {
       const preview = parsePreviewDataUrl(item?.preview);
+      const factoryPdf = parseFactoryPdfDataUrl(item?.factoryPdf);
       return {
         id: cleanLine(item?.id, 80),
         name: cleanLine(item?.name, 180) || "Item",
@@ -123,6 +155,7 @@ export function normalizeOrderSnapshot(payload, { orderRef, amount, payMode }) {
         image: cleanLine(item?.image, 240),
         url: cleanLine(item?.url, 240),
         preview: preview ? `data:${preview.mime};base64,${preview.data}` : "",
+        factoryPdf: factoryPdf ? `data:application/pdf;base64,${factoryPdf.data}` : "",
         qty: Math.max(1, Math.min(50, Math.trunc(Number(item?.qty) || 1))),
       };
     })
@@ -351,15 +384,27 @@ export function buildOrderEmail(order, env = {}) {
       if (parsed) previewByIndex.set(index, parsed);
     });
   }
+  const pdfByIndex = new Map();
+  if (Array.isArray(order.pdfs)) {
+    order.pdfs.forEach((entry) => {
+      const index = Number(entry?.itemIndex);
+      if (!Number.isInteger(index) || index < 0) return;
+      const parsed =
+        parseStoredFactoryPdf(entry?.mime, entry?.data) || parseFactoryPdfDataUrl(entry?.dataUrl);
+      if (parsed) pdfByIndex.set(index, parsed);
+    });
+  }
 
   const safeRef = String(order.orderRef || "order").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) || "order";
   const attachments = [];
   const emailItems = items.map((item, index) => {
     const preview = previewByIndex.get(index) || parsePreviewDataUrl(item?.preview);
+    const factoryPdf = pdfByIndex.get(index) || parseFactoryPdfDataUrl(item?.factoryPdf);
     const pageUrl = itemPreviewUrl(item);
     const imageUrl = itemImageUrl(item);
     const ext = preview ? (preview.mime === "image/png" ? "png" : "jpg") : "";
     const attachmentFilename = preview ? `neonix-${safeRef}-item-${index + 1}-preview.${ext}` : "";
+    const pdfFilename = factoryPdf ? `neonix-${safeRef}-item-${index + 1}-factory.pdf` : "";
     const contentId = preview ? `neonix-order-${index + 1}-preview` : "";
     if (preview) {
       attachments.push({
@@ -369,12 +414,19 @@ export function buildOrderEmail(order, env = {}) {
         content_id: contentId,
       });
     }
-    return { item, index, preview, pageUrl, imageUrl, attachmentFilename, contentId };
+    if (factoryPdf) {
+      attachments.push({
+        filename: pdfFilename,
+        content: factoryPdf.data,
+        content_type: factoryPdf.mime,
+      });
+    }
+    return { item, index, preview, factoryPdf, pdfFilename, pageUrl, imageUrl, attachmentFilename, contentId };
   });
 
   const itemLines = emailItems.length
     ? emailItems
-        .map(({ item, preview, pageUrl, imageUrl, attachmentFilename }) => {
+        .map(({ item, preview, factoryPdf, pdfFilename, pageUrl, imageUrl, attachmentFilename }) => {
           const qty = Number(item.qty) || 1;
           const lineTotal = toMoney(Number(item.price) * qty);
           const options = [item.size, item.color, item.customText ? `Custom text: ${item.customText}` : ""]
@@ -382,6 +434,7 @@ export function buildOrderEmail(order, env = {}) {
             .join(", ");
           const details = [];
           if (preview) details.push(`  Preview image attached: ${attachmentFilename}`);
+          if (factoryPdf) details.push(`  Factory PDF attached: ${pdfFilename} (1:1 mm, CUT + NEON layers)`);
           if (pageUrl) details.push(`  Product / design page: ${pageUrl}`);
           else if (imageUrl && !preview) details.push(`  Product image: ${imageUrl}`);
           return `- ${qty} \u00d7 ${item.name}${options ? ` (${options})` : ""} \u2014 ${formatMoney(lineTotal)}${details.length ? `\n${details.join("\n")}` : ""}`;
@@ -421,7 +474,7 @@ export function buildOrderEmail(order, env = {}) {
 
   const itemRows = emailItems.length
     ? emailItems
-        .map(({ item, preview, pageUrl, imageUrl, attachmentFilename, contentId }) => {
+        .map(({ item, preview, factoryPdf, pdfFilename, pageUrl, imageUrl, attachmentFilename, contentId }) => {
           const qty = Number(item.qty) || 1;
           const lineTotal = toMoney(Number(item.price) * qty);
           const meta = [
@@ -436,11 +489,15 @@ export function buildOrderEmail(order, env = {}) {
             : imageUrl
               ? `<div style="margin-top:8px"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(item.name || "Product image")}" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:10px" /><div style="margin-top:4px;font-size:11px;color:#6b7280">Product reference image</div></div>`
               : "";
+          const pdfBlock = factoryPdf
+            ? `<div style="margin-top:6px;font-size:11px;color:#374151;line-height:1.45"><strong>Factory PDF attached:</strong> ${escapeHtml(pdfFilename)} <span style="color:#6b7280">&middot; 1:1 mm, CUT + NEON layers for production</span></div>`
+            : "";
           return `<tr>
             <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
               <div style="font-weight:700;color:#111827">${escapeHtml(item.name)}</div>
               ${meta ? `<div style="margin-top:4px;font-size:12px;color:#4b5563;line-height:1.5">${meta}</div>` : ""}
               ${imageBlock}
+              ${pdfBlock}
               ${pageUrl ? `<div style="margin-top:6px;font-size:12px"><a href="${escapeHtml(pageUrl)}" style="color:#0f766e">View product / design page</a></div>` : ""}
             </td>
             <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top">${qty}</td>
@@ -644,6 +701,7 @@ export function orderRowToRecord(row) {
     customer: data && typeof data.customer === "object" && data.customer ? data.customer : {},
     items: data && Array.isArray(data.items) ? data.items : [],
     previews: [],
+    pdfs: [],
     unmatched: Boolean(data && data.unmatched),
   };
 }

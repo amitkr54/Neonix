@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.51";
+window.NEONIX_VERSION = "1.9.52";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.51",
+  version: "1.9.52",
   brand: "Neonix",
   shortBrand: "Neonix",
   legalName: "SIGNAGE SOLUTIONS",
@@ -104,14 +104,14 @@ window.NEON_CONFIG = {
     backingColors: [
       { id: "clear", label: "Clear Acrylic", extraPrice: 0 },
     ],
-    // Optional add-ons (checkboxes in the designer). Base sign = indoor 12V + wall studs, both included.
+    // Optional add-ons (checkboxes in the designer). Base sign = indoor 12V LED neon + power adapter, both included.
     // Add-ons with the same "group" are mutually exclusive (pick one).
     // "percent" = % of the sign price (higher of character / area price, before icon and chain); otherwise flat extraPrice.
     addons: [
       { id: "outdoor", label: "Outdoor Waterproof (IP65)", desc: "Weatherproof build for shopfronts & balconies", percent: 50, extraPrice: 0 },
       { id: "hanging", group: "mount", label: "Stainless Hanging Chain Kit", desc: "Hang the sign from ceiling or wall", extraPrice: 199 },
     ],
-    includedNote: "Included: indoor 12V LED neon, power adapter & wall mounting studs",
+    includedNote: "Included: indoor 12V LED neon, power adapter",
     // Designer limits (inches): smallest letter height and largest ACRYLIC PANEL the editor allows (8 ft x 4 ft = largest sheet available)
     limits: { minLetterIn: 0, minSmallestLetterIn: 2.5, maxWidthIn: 96, maxHeightIn: 48 },
     // minSmallestLetterIn is the global minimum visible glyph height, in inches.
