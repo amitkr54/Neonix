@@ -403,7 +403,7 @@ def build_main(product, catalog) -> str:
         ("Choose Your Design", "Browse or create your sign", HOW_ICONS[0]),
         ("Customise It", "Select size, colour &amp; add-ons", HOW_ICONS[1]),
         ("Confirm Order", "Review and approve design", HOW_ICONS[2]),
-        ("Get It Delivered", "Across Delhi NCR &amp; India", HOW_ICONS[3]),
+        ("Get It Delivered", "Across Delhi NCR", HOW_ICONS[3]),
     ]
     steps_html = "".join(
         f'<div class="pdp-how-step"><span class="pdp-how-num">{i + 1}</span>{icon}'

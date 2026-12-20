@@ -662,7 +662,7 @@
             <div class="checkout-items">${itemsHtml}</div>
             <div style="margin-top:1rem;padding-top:0.75rem;border-top:1px solid var(--border)">
               <div class="summary-row"><span>Subtotal</span><span>${rupees(total)}</span></div>
-              <div class="summary-row"><span>Pan-India Shipping</span><span style="color:var(--green)">FREE</span></div>
+              <div class="summary-row"><span>Delhi NCR Delivery</span><span style="color:var(--green)">FREE</span></div>
               <div class="summary-row total"><span>Order Total</span><span>${rupees(grandTotal)}</span></div>
               <div class="summary-row" id="co-due-row" style="color:var(--cyan);font-weight:700"><span>Payable Now</span><span id="co-due-amt">${rupees(grandTotal)}</span></div>
             </div>

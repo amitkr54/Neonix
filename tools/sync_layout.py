@@ -45,8 +45,8 @@ def read_config() -> dict:
         return m.group(1) if m else default
     return {
         "brand": get("brand", "Neonix"),
-        "shipping": get("shipping", "Free delivery across Delhi NCR by Porter"),
-        "deliveryTime": get("deliveryTime", "2–3 business days"),
+        "shipping": get("shipping", "Free delivery in Delhi NCR within 2–3 days"),
+        "deliveryTime": get("deliveryTime", "Delhi NCR 2–3 business days"),
         "phoneHref": get("phoneHref", "+919958657208"),
         "phoneDisplay": get("phoneDisplay", "+91 99586 57208"),
         "email": get("email", ""),
@@ -73,7 +73,7 @@ def cat_html(page: str) -> str:
 
 def render_header(page: str, cfg: dict) -> str:
     return f'''<div id="site-header">
-        <div class="top-strip">{esc(cfg['shipping'])} · {esc(cfg['deliveryTime'])}</div>
+        <div class="top-strip">{esc(cfg['shipping'].upper())}</div>
         <header class="site-header">
           <div class="container nav-row">
             <button type="button" class="icon-trigger menu-toggle" id="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer">

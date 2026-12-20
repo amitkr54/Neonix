@@ -3,11 +3,11 @@
  * Edit your business details, pricing, active offer dates, and catalog here.
  * Every HTML page reads directly from window.NEON_CONFIG.
  */
-window.NEONIX_VERSION = "1.9.52";
+window.NEONIX_VERSION = "1.9.53";
 if (window.console) console.info("%cNeonix site v" + window.NEONIX_VERSION, "color:#00e0ff;font-weight:bold");
 
 window.NEON_CONFIG = {
-  version: "1.9.52",
+  version: "1.9.53",
   brand: "Neonix",
   shortBrand: "Neonix",
   legalName: "SIGNAGE SOLUTIONS",
@@ -22,7 +22,7 @@ window.NEON_CONFIG = {
   phoneDisplay: "+91 99586 57208",
   phoneHref: "+919958657208",
   email: "signageworkssolution@gmail.com",
-  address: "Delhi NCR via Porter · Rest of India via Shiprocket standard shipping",
+  address: "Delhi NCR via Porter",
   googleProfileUrl: "https://maps.app.goo.gl/ajvf7yYuDsWxHnzJ8",
   hours: "Mon – Sat, 10:00 AM – 7:00 PM IST",
   gstNote: "Neonix is a brand of SIGNAGE SOLUTIONS · Proprietor: Pankaj Kumar Thakur · GST invoice available on request for business orders.",
@@ -33,9 +33,9 @@ window.NEON_CONFIG = {
   },
 
   // Consistent Store Policies (used across Home, Designer, FAQ, Shipping, Returns, Terms)
-  deliveryTime: "Delhi NCR 2–3 business days · Rest of India 4–7 business days",
-  dispatchTime: "1–2 working days fabrication + free delivery across India (Porter in Delhi NCR; Shiprocket elsewhere)",
-  shipping: "Free delivery across India",
+  deliveryTime: "Delhi NCR 2–3 business days",
+  dispatchTime: "1–2 working days fabrication + free delivery in Delhi NCR within 2–3 days via Porter",
+  shipping: "Free delivery in Delhi NCR within 2–3 days",
   shippingFee: 0,
   paymentGateway: "cashfree", // "cashfree" (Cloudflare Worker /api/create-payment) or "razorpay"
   razorpayKeyId: "", // Optional fallback if using Razorpay instead of Cashfree
@@ -601,7 +601,7 @@ window.NEON_CONFIG = {
       image: "images/walls/hero-banner.jpg",
       alt: "Custom LED Neon Sign glowing in blue, pink and warm yellow",
       description:
-        "Order a custom LED neon sign with your own wording, size package, and colour. Free delivery across India.",
+        "Order a custom LED neon sign with your own wording, size package, and colour. Free delivery in Delhi NCR within 2–3 days.",
       featured: true,
       preset: { text: "Your Name", font: "AlluraRegular", color: "hot-pink", icon: "", size: "medium" },
     },

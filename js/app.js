@@ -71,7 +71,7 @@
       // Static HTML is prerendered in pages for SEO/no-JS. Only render if missing.
       if (!headerMount.querySelector(".site-header")) {
         headerMount.innerHTML = `
-        <div class="top-strip">${esc(C.shipping)} · ${esc(C.deliveryTime)}</div>
+        <div class="top-strip">${esc(C.shipping.toUpperCase())}</div>
         ${promoHtml}
         <header class="site-header">
           <div class="container nav-row">
