@@ -118,8 +118,25 @@
           </label>
 
           <div class="sp-quote">
-            <a class="btn btn-outline btn-pill" href="custom-neon-sign.html">Preview in Live Designer</a>
+            <a id="pkg-designer-link" class="btn btn-outline btn-pill" href="custom-neon-sign.html">Customise in Live Designer</a>
           </div>
+          <script>
+            (function () {
+              var link = document.getElementById("pkg-designer-link");
+              var txt = document.getElementById("sp-custom-text");
+              var sz = document.getElementById("sp-size");
+              if (!link) return;
+              function sync() {
+                var q = new URLSearchParams();
+                if (txt && txt.value.trim()) q.set("text", txt.value.trim());
+                if (sz && sz.value && sz.value !== "custom") q.set("size", sz.value);
+                link.href = "custom-neon-sign.html" + (q.toString() ? "?" + q.toString() : "");
+              }
+              if (txt) txt.addEventListener("input", sync);
+              if (sz) sz.addEventListener("change", sync);
+              sync();
+            })();
+          </script>
 
           <ul class="sp-points">
             <li>Indoor 12V LED neon with clear acrylic backing</li>
