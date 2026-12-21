@@ -32,6 +32,7 @@
   const GAP_MIN = 0.4;
   const GAP_MAX = 2.4;
   const MAX_STRETCH = 1.2; // height-only stretch limit (+20%)
+  const AUTO_FIT_DELAY = 750; // apply auto height stretch once typing pauses
 
   const state = {
     text: DEFAULT_TEXT,
@@ -56,6 +57,9 @@
   };
 
   let pendingLay = null; // layout from a share link, applied once fonts are ready
+  let queryHasExplicitLayout = false; // preserve shared/manual stretch + layout state on load
+  let autoPending = false; // typing finished debounce still pending
+  let autoFitTimer = null;
   const fontLoadPromises = new Map();
   const view = { scale: 1, tx: 0, ty: 0 };
   let curItems = [];
@@ -83,6 +87,8 @@
     updateHistoryButtons();
   }
   function restoreStateSnapshot(snap) {
+    cancelAutoFit();
+    autoPending = false;
     const restored = JSON.parse(snap);
     Object.keys(state).forEach((key) => delete state[key]);
     Object.assign(state, restored);
@@ -204,12 +210,17 @@
     if (["left", "center", "right"].includes(q.get("align"))) state.align = q.get("align");
     const g = parseFloat(q.get("gap"));
     if (g >= GAP_MIN && g <= GAP_MAX) state.gap = g;
+    let savedStretch = false;
     String(q.get("sy") || "").split(";").forEach((t) => {
       const [id, v] = t.split(",");
       const n = parseFloat(v);
-      if (/^l[0-2]$/.test(id) && n > 1) state.stretch[id] = Math.min(MAX_STRETCH, n);
+      if (/^l[0-2]$/.test(id) && n > 1) {
+        state.stretch[id] = Math.min(MAX_STRETCH, n);
+        savedStretch = true;
+      }
     });
     if (q.get("lay")) pendingLay = q.get("lay").slice(0, 400);
+    queryHasExplicitLayout = savedStretch || Boolean(pendingLay);
   }
 
   /* ------------------------------------------------------------------------------------------
@@ -384,6 +395,38 @@
       if (t.trim()) out.push({ id: "l" + i, idx: i, text: t.trim() });
     });
     return out;
+  }
+
+  /* Auto smallest-manufacturable stage: all visible text lines get the full +20% height
+   * stretch once typing pauses; the solver in minLetterFactor() then fits the whole sign. */
+  function setAutoStretch() {
+    const ids = new Set(visibleLines().map((l) => l.id));
+    Object.keys(state.stretch).forEach((key) => {
+      if (!ids.has(key)) delete state.stretch[key];
+    });
+    ids.forEach((id) => { state.stretch[id] = MAX_STRETCH; });
+  }
+  function cancelAutoFit() {
+    if (autoFitTimer) {
+      clearTimeout(autoFitTimer);
+      autoFitTimer = null;
+    }
+  }
+  function applyAutoFit(opts) {
+    const o = opts || {};
+    cancelAutoFit();
+    autoPending = false;
+    setAutoStretch();
+    if (o.render !== false) renderPreview();
+    if (o.history !== false) pushHistory();
+    scheduleRecoverySave();
+  }
+  function scheduleAutoFit(delay) {
+    cancelAutoFit();
+    autoFitTimer = setTimeout(() => {
+      autoFitTimer = null;
+      applyAutoFit();
+    }, delay == null ? AUTO_FIT_DELAY : delay);
   }
 
   const iconCache = {};
@@ -925,19 +968,25 @@
   }
 
   /* Live smallest-letter rule. Each tier has its own physical target (2.5 / 3.3 / 4.2 in).
-   * If the selected font/text would fall below that tier's target, reduce pixels-per-inch so
-   * the complete sign scales up proportionally. This keeps the visible glyph above the floor. */
+   * The effective PPI is chosen so the smallest glyph after height stretch equals that target:
+   * a lower PPI grows the whole sign, a higher PPI shrinks it to the smallest manufacturable size. */
   const kCache = new Map();
   function minLetterFactor(size) {
     const tier = size || P.sizes[0];
     const req = tierMinimumLetterIn(tier);
     const loaded = !document.fonts || fontReady();
-    const key = `${state.text}|${state.fontId}|${tier.id}|${req}|${loaded}|${JSON.stringify(state.stretch)}|${Object.values(state.layout).map((r) => r.s).join()}`;
+    const linesKey = visibleLines()
+      .map((l) => `${(state.stretch[l.id] || 1).toFixed(4)}@${((state.layout[l.id] && state.layout[l.id].s) || 1).toFixed(4)}`)
+      .join(",");
+    const key = `${state.text}|${state.fontId}|${tier.id}|${req}|${loaded}|${linesKey}`;
     if (kCache.has(key)) return kCache.get(key);
     let k = 1;
     const units = measureItems(true).filter((it) => it.kind === "text" && it.minG).map((it) => it.minG / it.s);
     const ppi = calcPpi(tier);
-    if (loaded && req && units.length && ppi) k = Math.min(1, Math.min(...units) / (req * ppi));
+    if (loaded && req && units.length && ppi) {
+      const target = Math.min(...units) / (req * ppi);
+      if (Number.isFinite(target) && target > 0) k = target;
+    }
     kCache.set(key, k);
     if (kCache.size > 100) kCache.clear();
     return k;
@@ -2147,8 +2196,7 @@
               delete state.itemColors[lastK];
               state.sel = null;
               renderColorControls();
-              renderPreview();
-              setTimeout(pushHistory, 0);
+              applyAutoFit();
               return;
             }
           }
@@ -2258,7 +2306,7 @@
     state.zoom = 1;
     state.sel = null;
     renderColorControls();
-    renderPreview();
+    applyAutoFit();
   }
 
   /* ------------------------------------------------------------------------------------------
@@ -2295,7 +2343,7 @@
     sizeWrap.querySelectorAll("[data-size]").forEach((btn) =>
       btn.addEventListener("click", () => {
         state.sizeId = btn.dataset.size;
-        renderPreview();
+        applyAutoFit();
       })
     );
     if (state.iconId) layoutItems(); // restore positions for the selected tier
@@ -2306,11 +2354,10 @@
       note.className = "size-note";
       sizeWrap.after(note);
     }
-    const needsScale = P.sizes.some((z) => minLetterFactor(z) < 0.999);
     const targets = P.sizes.map((z) => `${z.label} ${tierMinimumLetterIn(z).toFixed(1)}"`).join(" · ");
-    note.textContent = needsScale
-      ? `Live font measurement: ${targets}. This font/text is automatically scaled up wherever needed to meet the minimum.`
-      : `Live manufacturing minimums: ${targets}. Current font and text already meet them.`;
+    note.textContent = autoPending
+      ? `Live font measurement: ${targets}. Finish typing to auto-fit +20% height and the smallest manufacturable size.`
+      : `Live manufacturing minimums: ${targets}. Height +20% and the smallest manufacturable size are fitted automatically.`;
     if (state.iconId && iconMinText()) note.textContent += ` ${iconMinText()}.`;
   }
 
@@ -2535,7 +2582,7 @@
         btn.addEventListener("click", () => {
           state.fontId = btn.dataset.font;
           renderOptionButtons();
-          renderPreview();
+          applyAutoFit();
         })
       );
     }
@@ -2931,6 +2978,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
       });
     }
     loadFromQuery();
+    if (!queryHasExplicitLayout) setAutoStretch();
 
     const textInput = $("neon-text");
     const noteInput = $("neon-note");
@@ -2969,7 +3017,19 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
         showNote(`Maximum ${MAX_LINE_CHARS} characters per line and ${MAX_LINES} lines.`);
       }
       state.text = textInput.value;
+      autoPending = true;
+      scheduleAutoFit(AUTO_FIT_DELAY);
       renderPreview();
+    });
+    textInput.addEventListener("blur", () => {
+      if (autoPending || autoFitTimer) applyAutoFit();
+    });
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      // Let the textarea insert the newline first, then finish this edit immediately.
+      setTimeout(() => {
+        if (autoPending || autoFitTimer) applyAutoFit();
+      }, 0);
     });
 
     noteInput?.addEventListener("input", () => {
@@ -2982,7 +3042,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
     ].forEach(([elId, prop]) => {
       $(elId)?.addEventListener("change", (e) => {
         state[prop] = e.target.value;
-        renderPreview();
+        applyAutoFit();
       });
     });
 
