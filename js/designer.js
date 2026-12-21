@@ -19,6 +19,20 @@
   // Physical limits (edit in config.js -> pricing.limits)
   const LIM = Object.assign({ minLetterIn: 0, minSmallestLetterIn: 2.5, maxWidthIn: 96, maxHeightIn: 48 }, P.limits || {});
 
+  // Hindi (Devanagari) support
+  const hasHindi = (t) => /[\u0900-\u097F]/.test(String(t || ""));
+  const REF_HINDI = "Hgjpyk|\u0915\u0940\u0902\u0915\u0942"; // adds tall and deep matras to the reference
+  const refFor = (t) => (hasHindi(t) ? REF_HINDI : REF_TEXT);
+  function priceChars(text) {
+    let t = String(text).replace(/\s/g, "");
+    if (P.hindiCount === "groups") {
+      t = t
+        .replace(/[\u0915-\u0939\u0958-\u095F]\u093C?\u094D\u200D?(?=[\u0915-\u0939\u0958-\u095F])/g, "") // half letters
+        .replace(/[\u0900-\u0903\u093A-\u093C\u093E-\u094F\u0951-\u0957\u0962\u0963\u200C\u200D]/g, ""); // matras
+    }
+    return t.length;
+  }
+
   const BASE = 100; // font size (world px) of a line at scale 1
   const ICON_H = 0.95; // icon height at scale 1, as a fraction of BASE
   const ICON_GAP = 0.18; // gap between icon and text block, fraction of BASE
@@ -172,7 +186,7 @@
     if (!canvas) return;
     try {
       const a = document.createElement("a");
-      a.download = `neonix-${(state.text || "design").trim().replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,28) || "design"}-preview.png`;
+      a.download = `neonix-${(state.text || "design").trim().replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,28) || "design"}-preview.png`;
       a.href = canvas.toDataURL("image/png"); a.click();
       const status = $("copy-status"); if (status) status.textContent = "Preview image downloaded.";
     } catch (_) { const status = $("copy-status"); if (status) status.textContent = "Preview download was blocked by the browser."; }
@@ -608,7 +622,7 @@
     if (!lines.length && !(icon && icon.file)) lines = [{ id: "l0", idx: 0, text: DEFAULT_TEXT }];
     lines.forEach((l) => {
       const s = (state.layout[l.id] && state.layout[l.id].s) || 1;
-      const ref = measureLine(REF_TEXT, s, fam);
+      const ref = measureLine(refFor(l.text), s, fam);
       const sy = state.stretch[l.id] || 1;
       const m = measureLine(l.text, s, fam);
       let minG = (smallestGlyphH(l.text, fam) || 0) * s || null;
@@ -811,7 +825,7 @@
     }
     const fam = fontFam();
     const its = lines.map((l) => {
-      const ref = measureLine(REF_TEXT, 1, fam);
+      const ref = measureLine(refFor(l.text), 1, fam);
       return { id: l.id, kind: "text", s: 1, refAsc: -ref.offY, refDesc: ref.h + ref.offY, ...measureLine(l.text, 1, fam) };
     });
     const pos = autoPositions(its);
@@ -1009,7 +1023,7 @@
 
   function calcMetrics() {
     const lines = rawLines();
-    const cleanedChars = lines.join("").replace(/\s/g, "").length;
+    const cleanedChars = priceChars(lines.join(""));
     const size = byId(P.sizes, state.sizeId);
     const board = byId(P.backboards, state.backboardId);
     const bColor = byId(P.backingColors, state.backingColorId);
@@ -1026,7 +1040,7 @@
 
   /* Live total for a given size tier at the given dimensions (same rules as the Est. price). */
   function totalForSize(size, dims) {
-    const chars = rawLines().join("").replace(/\s/g, "").length;
+    const chars = priceChars(rawLines().join(""));
     const hasIcon = Boolean(state.iconId);
     if (chars === 0 && !hasIcon) return 0;
     const board = byId(P.backboards, state.backboardId);
@@ -1411,7 +1425,7 @@
     if (state.backboardId !== "cut" || !items.length) return false;
     if (items.length > 1) return true;
     const it = items[0];
-    return it.kind === "text" && /\S\s+\S/.test(it.text || "");
+    return it.kind === "text" && (/\S\s+\S/.test(it.text || "") || hasHindi(it.text));
   }
 
   let mergeCache = { key: "", loops: [] };
@@ -2363,6 +2377,21 @@
 
   function renderPreview(opts) {
     const o = opts || {};
+    // Text box: two lines by default, grows with the text
+    const box2 = $("neon-text");
+    if (box2) {
+      box2.style.height = "auto";
+      box2.style.height = `${box2.scrollHeight + box2.offsetHeight - box2.clientHeight}px`;
+    }
+    if (hasHindi(state.text) && !byId(C.fonts, state.fontId).hindi) {
+      const hindiFont = C.fonts.find((f) => f.hindi);
+      if (hindiFont) {
+        state.fontId = hindiFont.id;
+        setAutoStretch();
+        renderOptionButtons();
+        showNote(`Hindi text uses a Hindi font: ${hindiFont.label}.`, 3000);
+      }
+    }
     const font = byId(C.fonts, state.fontId);
     const color = byId(C.colors, state.colorId);
     const icon = byId(C.icons, state.iconId);
@@ -2572,7 +2601,11 @@
     // Font buttons
     const fontWrap = $("font-grid");
     if (fontWrap) {
-      fontWrap.innerHTML = C.fonts
+      // Hindi text: list the Hindi fonts first, so they are visible without scrolling
+      const hindiText = hasHindi(state.text);
+      const fontList = hindiText ? [...C.fonts].sort((a, b) => Number(!!b.hindi) - Number(!!a.hindi)) : C.fonts;
+      fontWrap.scrollTop = 0;
+      fontWrap.innerHTML = fontList
         .map(
           (f) =>
             `<button type="button" class="font-btn${f.id === state.fontId ? " active" : ""}" data-font="${H.esc(f.id)}" aria-pressed="${f.id === state.fontId}" style="font-family:'${H.esc(f.family)}',cursive" title="${H.esc(f.label)} (${H.esc(f.style)})">${H.esc(f.label)}</button>`
@@ -2833,7 +2866,7 @@
   }
 
   function factoryFileBase() {
-    const t = (state.text || "sign").replace(/\s+/g, "-").replace(/[^A-Za-z0-9-]/g, "").slice(0, 24) || "sign";
+    const t = (state.text || "sign").replace(/\s+/g, "-").replace(/[^\p{L}\p{M}\p{N}-]/gu, "").slice(0, 24) || "sign";
     return `neonix-${t}`;
   }
   function factoryNote() {
@@ -2882,7 +2915,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Contents 4 0 R /Resources << >> >>`,
       `<< /Length ${content.length} >>\nstream\n${content}endstream`,
     ];
-    let out = "%PDF-1.4\n% " + factoryNote().replace(/[\r\n]+/g, " ") + "\n";
+    let out = "%PDF-1.4\n% " + factoryNote().replace(/[\r\n]+/g, " ").replace(/[^\x20-\x7E]+/g, "?") + "\n";
     const offs = [];
     objs.forEach((o, i) => {
       offs.push(out.length);
@@ -3016,7 +3049,9 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
         try { textInput.setSelectionRange(Math.max(0, pos - over), Math.max(0, pos - over)); } catch (e) {}
         showNote(`Maximum ${MAX_LINE_CHARS} characters per line and ${MAX_LINES} lines.`);
       }
+      const wasHindi = hasHindi(state.text);
       state.text = textInput.value;
+      if (hasHindi(state.text) !== wasHindi) renderOptionButtons();
       autoPending = true;
       scheduleAutoFit(AUTO_FIT_DELAY);
       renderPreview();

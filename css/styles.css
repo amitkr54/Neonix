@@ -1929,3 +1929,23 @@ main .section :is(p, li) a:not(.btn):not(.work-wa) { color: var(--cyan); text-de
 .card picture img { height: auto; }
 
 
+
+/* Hindi (Devanagari) neon fonts - SIL Open Font License */
+@font-face { font-family: "HindiPoppins"; src: url("../fonts/poppins-devanagari-300-normal.woff2") format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; font-display: swap; }
+@font-face { font-family: "HindiPoppins"; src: url("../fonts/poppins-latin-300-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2212; font-display: swap; }
+@font-face { font-family: "HindiPalanquin"; src: url("../fonts/palanquin-devanagari-400-normal.woff2") format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; font-display: swap; }
+@font-face { font-family: "HindiPalanquin"; src: url("../fonts/palanquin-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2212; font-display: swap; }
+@font-face { font-family: "HindiBaloo"; src: url("../fonts/baloo-2-devanagari-400-normal.woff2") format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; font-display: swap; }
+@font-face { font-family: "HindiBaloo"; src: url("../fonts/baloo-2-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2212; font-display: swap; }
+
+/* English -> Hindi typing box */
+.hindi-box { border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: .6rem .7rem; }
+.hindi-box summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.hindi-box[open] summary { margin-bottom: .55rem; }
+.hindi-box .input { font-size: 1rem; }
+.hindi-result { font-family: "HindiBaloo", sans-serif; font-size: 1.3rem !important; margin-top: .45rem; }
+.hindi-chips, .hindi-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+.hindi-chips button { font-family: "HindiBaloo", sans-serif; }
+
+/* Text box grows by itself */
+#neon-text { resize: none; overflow: hidden; }

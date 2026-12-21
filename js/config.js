@@ -129,6 +129,10 @@ window.NEON_CONFIG = {
       minArtIn: 3, // no icon artwork shorter than this, however simple
     },
     iconPrice: 399,
+    // How Hindi text is counted for the character price:
+    //   "all"    = every Unicode character, matras and halant included (नमस्ते = 6)
+    //   "groups" = letter groups only (नमस्ते = 3)
+    hindiCount: "all",
     iconWidthIn: 6,
   },
 
@@ -160,6 +164,9 @@ window.NEON_CONFIG = {
     { id: "TheBigMarker", label: "Big Marker", family: "TheBigMarker", style: "Street Brush" },
     { id: "Cosmodrome", label: "Cosmodrome", family: "Cosmodrome", style: "Tech Display" },
     { id: "PoiretOneRegular", label: "Poiret One", family: "PoiretOneRegular", style: "Art Deco" },
+    { id: "HindiBaloo", label: "Baloo हिन्दी", family: "HindiBaloo", style: "Hindi Soft", hindi: true },
+    { id: "HindiPoppins", label: "Poppins हिन्दी", family: "HindiPoppins", style: "Hindi Modern", hindi: true },
+    { id: "HindiPalanquin", label: "Palanquin हिन्दी", family: "HindiPalanquin", style: "Hindi Classic", hindi: true },
   ],
 
   // 12 LED Tube Colors (tuned for dark neon studio preview)
