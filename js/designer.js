@@ -218,6 +218,38 @@
   const mcv = document.createElement("canvas").getContext("2d");
   const fontFam = () => `"${byId(C.fonts, state.fontId).family}", cursive`;
 
+  // FontFaceSet.check() can report true before a CSS font face has actually loaded.
+  // Check the real face statuses so we never cache fallback glyph metrics as the selected font.
+  const fontFamilyKey = (family) => String(family || "").replace(/["']/g, "").trim().toLowerCase();
+  function fontFacesFor(family) {
+    if (!document.fonts) return [];
+    const key = fontFamilyKey(family);
+    const faces = [];
+    document.fonts.forEach((face) => {
+      if (fontFamilyKey(face.family) === key) faces.push(face);
+    });
+    return faces;
+  }
+  function fontReady(family) {
+    if (!document.fonts) return true;
+    const faces = fontFacesFor(family || byId(C.fonts, state.fontId).family);
+    if (!faces.length) return true;
+    return faces.every((face) => face.status === "loaded" || face.status === "error");
+  }
+  function loadFontFor(family) {
+    if (!document.fonts) return Promise.resolve(true);
+    const faces = fontFacesFor(family || byId(C.fonts, state.fontId).family);
+    if (!faces.length) return Promise.resolve(true);
+    return Promise.all(
+      faces.map((face) => (face.status === "loaded" || face.status === "error" ? Promise.resolve(face) : face.load().catch(() => face)))
+    ).then(() => fontReady(family));
+  }
+  function clearFontMetricsCache() {
+    Object.keys(glyphCache).forEach((key) => delete glyphCache[key]);
+    Object.keys(tubeCache).forEach((key) => delete tubeCache[key]);
+    kCache.clear();
+  }
+
   // ink box of one line (tight, from the real glyph outlines) relative to its origin (left, baseline)
   function measureLine(text, s, fam) {
     const fs = BASE * s;
@@ -236,7 +268,7 @@
   const glyphCache = {};
   function smallestGlyphH(text, fam) {
     let best = null;
-    const loaded = !document.fonts || document.fonts.check(`${BASE}px ${fam}`);
+    const loaded = !document.fonts || fontReady();
     new Set(Array.from(text)).forEach((ch) => {
       if (!/[\p{L}\p{N}]/u.test(ch)) return;
       const key = `${fam}|${ch}`;
@@ -276,7 +308,7 @@
           edge += !on(x - 1, y) + !on(x + 1, y) + !on(x, y - 1) + !on(x, y + 1);
         }
     const t = edge ? (2 * area) / (edge * (Math.PI / 4)) : BASE * 0.05;
-    if (!document.fonts || document.fonts.check(`${BASE}px ${fam}`)) tubeCache[fam] = t;
+    if (!document.fonts || fontReady()) tubeCache[fam] = t;
     return t;
   }
   // vertical scale f and total trim (world px) for a line whose unstretched height is h0
@@ -652,7 +684,7 @@
   function applyPendingLayout() {
     if (!pendingLay) return;
     const font = byId(C.fonts, state.fontId);
-    if (document.fonts && !document.fonts.check(`64px "${font.family}"`)) return; // wait for the font
+    if (document.fonts && !fontReady(font.family)) return; // wait for the font
     const tokens = pendingLay
       .split(";")
       .map((t) => t.split(","))
@@ -899,7 +931,7 @@
   function minLetterFactor(size) {
     const tier = size || P.sizes[0];
     const req = tierMinimumLetterIn(tier);
-    const loaded = !document.fonts || document.fonts.check(`${BASE}px ${fontFam()}`);
+    const loaded = !document.fonts || fontReady();
     const key = `${state.text}|${state.fontId}|${tier.id}|${req}|${loaded}|${JSON.stringify(state.stretch)}|${Object.values(state.layout).map((r) => r.s).join()}`;
     if (kCache.has(key)) return kCache.get(key);
     let k = 1;
@@ -2291,12 +2323,15 @@
 
     // Never calculate physical dimensions with a fallback font. Wait for the selected
     // webfont first; otherwise its glyph heights can be cached as the wrong font's metrics.
-    if (document.fonts && !document.fonts.check(`64px "${font.family}"`)) {
+    if (document.fonts && !fontReady(font.family)) {
       let pending = fontLoadPromises.get(font.family);
       if (!pending) {
-        pending = document.fonts.load(`64px "${font.family}"`).finally(() => {
+        pending = loadFontFor(font.family).then((loaded) => {
           fontLoadPromises.delete(font.family);
-          if (document.fonts.check(`64px "${font.family}"`)) renderPreview();
+          if (loaded && fontReady(font.family)) {
+            clearFontMetricsCache();
+            renderPreview();
+          }
         });
         fontLoadPromises.set(font.family, pending);
       }
@@ -3047,6 +3082,7 @@ ${(f.neonByItem || []).map((entry, i) => grp(`NEON_${String(i + 1).padStart(2, "
       resizeTimer = setTimeout(() => renderPreview(), 60);
     });
     document.fonts?.ready?.then(() => {
+      clearFontMetricsCache();
       renderPreview();
     });
     bindEditor();
