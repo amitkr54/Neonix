@@ -757,7 +757,139 @@
     if (!u || !ppi) return true;
     // The limit is the acrylic sheet (8 ft x 4 ft), so measure the finished panel, not just the neon.
     const a = acrylicSizeIn(u, ppi, items);
-    return a.widthIn <= LIM.maxWidthIn + 0.01 && a.heightIn <= LIM.maxHeightIn + 0.01;
+    return a.widthIn <= LIM.maxWidthIn + 0.001 && a.heightIn <= LIM.maxHeightIn + 0.001;
+  }
+
+  /* Auto-fit to the 8 ft x 4 ft acrylic sheet. When an edit would exceed the limit:
+   * 1. Keep the chosen tier if only line spacing / the +20% height stretch pushed it over.
+   * 2. Otherwise fall back to the minimum Small tier automatically and scale the layout
+   *    down just enough to fit, never crossing the live minimum-letter floor enforced by effPpi. */
+  function cloneLayoutMap(layout) {
+    const out = {};
+    Object.keys(layout || {}).forEach((key) => { out[key] = { ...layout[key] }; });
+    return out;
+  }
+  function captureFitSnapshot() {
+    return {
+      sizeId: state.sizeId,
+      gap: state.gap,
+      stretch: { ...state.stretch },
+      layout: cloneLayoutMap(state.layout),
+      dirty: state.dirty,
+    };
+  }
+  function restoreFitSnapshot(snap) {
+    state.sizeId = snap.sizeId;
+    state.gap = snap.gap;
+    state.stretch = { ...snap.stretch };
+    state.layout = cloneLayoutMap(snap.layout);
+    state.dirty = snap.dirty;
+  }
+  function panelFitsCurrent() {
+    const items = layoutItems();
+    const ppi = effPpi(byId(P.sizes, state.sizeId));
+    return !items.length || !ppi || withinLimits(items, ppi);
+  }
+  function scaleFitCandidate(snap, factor, pivot) {
+    restoreFitSnapshot(snap);
+    Object.keys(state.layout).forEach((key) => {
+      const rec = state.layout[key];
+      rec.s = Math.max(0.05, (rec.s ?? 1) * factor);
+      if (rec.cx != null && rec.cy != null) {
+        rec.cx = pivot.cx + (rec.cx - pivot.cx) * factor;
+        rec.cy = pivot.cy + (rec.cy - pivot.cy) * factor;
+      }
+    });
+  }
+  function tryScaleFit(snap, pivot) {
+    restoreFitSnapshot(snap);
+    if (panelFitsCurrent()) return true;
+    const MIN_FACTOR = 0.05;
+    scaleFitCandidate(snap, MIN_FACTOR, pivot);
+    if (!panelFitsCurrent()) return false;
+    let lo = MIN_FACTOR;
+    let hi = 1;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      scaleFitCandidate(snap, mid, pivot);
+      if (panelFitsCurrent()) lo = mid;
+      else hi = mid;
+    }
+    scaleFitCandidate(snap, lo, pivot);
+    if (!panelFitsCurrent()) {
+      scaleFitCandidate(snap, Math.max(MIN_FACTOR, lo * 0.995), pivot);
+      if (!panelFitsCurrent()) return false;
+    }
+    return true;
+  }
+  function relaxFitCandidate(snap, factor) {
+    restoreFitSnapshot(snap);
+    Object.keys(state.stretch).forEach((key) => {
+      const v = state.stretch[key];
+      if (v > 1.0001) state.stretch[key] = 1 + (v - 1) * factor;
+    });
+    if (!snap.dirty && state.gap > GAP_MIN + 0.0001) {
+      state.gap = GAP_MIN + (snap.gap - GAP_MIN) * factor;
+    }
+  }
+  function tryRelaxFit(snap) {
+    restoreFitSnapshot(snap);
+    if (panelFitsCurrent()) return true;
+    const canStretch = Object.values(snap.stretch).some((v) => v > 1.0001);
+    const canGap = !snap.dirty && snap.gap > GAP_MIN + 0.0001;
+    if (!canStretch && !canGap) return false;
+    relaxFitCandidate(snap, 0);
+    if (!panelFitsCurrent()) return false;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      relaxFitCandidate(snap, mid);
+      if (panelFitsCurrent()) lo = mid;
+      else hi = mid;
+    }
+    relaxFitCandidate(snap, lo);
+    if (!panelFitsCurrent()) {
+      relaxFitCandidate(snap, Math.max(0, lo * 0.98));
+      if (!panelFitsCurrent()) return false;
+    }
+    return true;
+  }
+  function fitToMaxLimit() {
+    const initialItems = layoutItems();
+    const initialPpi = effPpi(byId(P.sizes, state.sizeId));
+    if (!initialItems.length || !initialPpi || withinLimits(initialItems, initialPpi)) return false;
+
+    const snap = captureFitSnapshot();
+    const box = unionBox(initialItems);
+    const pivot = box ? { cx: box.x + box.w / 2, cy: box.y + box.h / 2 } : { cx: 0, cy: 0 };
+
+    // Keep the chosen tier when only spacing / +20% height stretch pushed it over the limit.
+    if (tryRelaxFit(snap)) return true;
+
+    // Otherwise automatically fall back to Small and fit the layout within the sheet.
+    const small = P.sizes[0];
+    const smallSnap = { ...snap, sizeId: small.id, layout: cloneLayoutMap(snap.layout) };
+    restoreFitSnapshot(smallSnap);
+    if (panelFitsCurrent()) return true;
+    if (tryRelaxFit(smallSnap)) return true;
+    if (tryScaleFit(smallSnap, pivot)) return true;
+
+    // Combined last resort: remove optional spacing/stretch, then scale the remaining layout.
+    const relaxedSnap = {
+      ...smallSnap,
+      gap: GAP_MIN,
+      stretch: {},
+      layout: cloneLayoutMap(smallSnap.layout),
+    };
+    restoreFitSnapshot(relaxedSnap);
+    if (panelFitsCurrent()) return true;
+    if (tryScaleFit(relaxedSnap, pivot)) return true;
+
+    // Guaranteed small default if an extreme imported share state still exceeds the sheet.
+    restoreFitSnapshot({ sizeId: small.id, gap: GAP_MIN, stretch: {}, layout: {}, dirty: false });
+    layoutItems();
+    return true;
   }
 
   /* Live smallest-letter rule. Each tier has its own physical target (2.5 / 3.3 / 4.2 in).
@@ -1611,12 +1743,21 @@
   }
 
   let noteTimer = null;
+  function limitNoteMessage() {
+    const w = LIM.maxWidthIn / 12;
+    const h = LIM.maxHeightIn / 12;
+    const phone = C.phoneDisplay || (C.whatsapp ? `+${C.whatsapp}` : "");
+    return `Size auto-reduced to fit our ${w} ft × ${h} ft maximum. Need a larger sign? Request a custom quote${phone ? ` on WhatsApp ${phone}` : " via WhatsApp"}.`;
+  }
+  function showLimitPrompt() {
+    showNote(limitNoteMessage(), 8000);
+  }
   function hideNote() {
     clearTimeout(noteTimer);
     const n = $("limit-note");
     if (n) n.classList.remove("show");
   }
-  function showNote(msg) {
+  function showNote(msg, duration) {
     const n = $("limit-note");
     if (!n) return;
     const text = $("limit-note-text");
@@ -1624,7 +1765,7 @@
     else n.textContent = msg;
     n.classList.add("show");
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(hideNote, 2200);
+    noteTimer = setTimeout(hideNote, duration || 2200);
   }
 
   /* ------------------------------------------------------------------------------------------
@@ -1795,16 +1936,62 @@
       }
       const prev = { ...rec };
       const prevSy = state.stretch[g.id] || 1;
+      const activeSize = byId(P.sizes, state.sizeId);
+      const panelFits = () => {
+        const its = layoutItems();
+        const ppi = effPpi(activeSize) || curPpi;
+        return withinLimits(its, ppi);
+      };
+      let hitLimit = false;
       if (g.type === "stretch") {
         const dy = ((e.clientY - g.startY) / view.scale) * (g.edge === "s" ? 1 : -1);
         const h1 = g.h0 / g.sy0; // unstretched height
-        const sy = Math.round(Math.min(MAX_STRETCH, Math.max(1, g.sy0 + dy / h1)) * 100) / 100;
-        state.stretch[g.id] = sy;
-        // keep the opposite edge still
-        rec.cy = g.rec0.cy + ((h1 * (sy - g.sy0)) / 2) * (g.edge === "s" ? 1 : -1);
+        const wanted = Math.round(Math.min(MAX_STRETCH, Math.max(1, g.sy0 + dy / h1)) * 100) / 100;
+        const applyStretch = (sy) => {
+          state.stretch[g.id] = sy;
+          // keep the opposite edge still
+          rec.cy = g.rec0.cy + ((h1 * (sy - g.sy0)) / 2) * (g.edge === "s" ? 1 : -1);
+        };
+        applyStretch(wanted);
+        if (!panelFits() && wanted > prevSy) {
+          // Clamp to the largest height stretch that fits inside the 8 x 4 ft panel.
+          let lo = prevSy;
+          let hi = wanted;
+          for (let i = 0; i < 14; i++) {
+            const mid = (lo + hi) / 2;
+            applyStretch(mid);
+            if (panelFits()) lo = mid;
+            else hi = mid;
+          }
+          const clamped = Math.max(prevSy, Math.floor(lo * 100) / 100);
+          applyStretch(clamped);
+          if (!panelFits()) applyStretch(prevSy);
+          hitLimit = true;
+        } else if (!panelFits()) {
+          applyStretch(prevSy);
+        }
       } else if (g.type === "move") {
-        rec.cx = g.rec0.cx + (e.clientX - g.startX) / view.scale;
-        rec.cy = g.rec0.cy + (e.clientY - g.startY) / view.scale;
+        const wantedCx = g.rec0.cx + (e.clientX - g.startX) / view.scale;
+        const wantedCy = g.rec0.cy + (e.clientY - g.startY) / view.scale;
+        const applyMove = (t) => {
+          rec.cx = prev.cx + (wantedCx - prev.cx) * t;
+          rec.cy = prev.cy + (wantedCy - prev.cy) * t;
+        };
+        applyMove(1);
+        if (!panelFits()) {
+          // Stop at the edge of the maximum sheet instead of jumping back to the last frame.
+          let lo = 0;
+          let hi = 1;
+          for (let i = 0; i < 14; i++) {
+            const mid = (lo + hi) / 2;
+            applyMove(mid);
+            if (panelFits()) lo = mid;
+            else hi = mid;
+          }
+          applyMove(lo);
+          if (!panelFits()) applyMove(0);
+          hitLimit = true;
+        }
       } else {
         const p = stagePoint(e);
         const ax = g.anchor[0], ay = g.anchor[1];
@@ -1812,7 +1999,6 @@
         let f = ((p.x - ax) * vx + (p.y - ay) * vy) / (vx * vx + vy * vy);
         let s = g.s0 * f;
         // smallest allowed letter height
-        const activeSize = byId(P.sizes, state.sizeId);
         const smallSize = P.sizes[0];
         const tierRatio = smallSize && activeSize ? tierMinimumLetterIn(activeSize) / requiredLetterIn() : 1;
         const sMin = g.unitG ? (requiredLetterIn() * tierRatio * curPpi) / g.unitG : (LIM.minLetterIn * tierRatio * curPpi) / (g.h0 / g.s0);
@@ -1825,20 +2011,36 @@
           }
         }
         s = Math.min(MAX_SCALE, s);
-        const kk = s / g.s0;
-        rec.s = s;
-        rec.cx = ax + (g.rec0.cx - ax) * kk;
-        rec.cy = ay + (g.rec0.cy - ay) * kk;
-      }
-      // keep the whole sign inside the largest size we make
-      const items = layoutItems();
-      if (!withinLimits(items, curPpi)) {
-        Object.assign(rec, prev);
-        state.stretch[g.id] = prevSy;
-        if (!g.maxNoted) {
-          showNote(`Largest sign is ${LIM.maxWidthIn}" × ${LIM.maxHeightIn}" (${Math.round(LIM.maxWidthIn * 2.54)} × ${Math.round(LIM.maxHeightIn * 2.54)} cm)`);
-          g.maxNoted = true;
+        const applyResize = (nextS) => {
+          const kk = nextS / g.s0;
+          rec.s = nextS;
+          rec.cx = ax + (g.rec0.cx - ax) * kk;
+          rec.cy = ay + (g.rec0.cy - ay) * kk;
+        };
+        applyResize(s);
+        if (!panelFits()) {
+          // Auto-reduce to the largest scale that fits the 8 x 4 ft sheet.
+          const loStart = Math.min(prev.s, s);
+          if (s > loStart) {
+            let lo = loStart;
+            let hi = s;
+            for (let i = 0; i < 16; i++) {
+              const mid = (lo + hi) / 2;
+              applyResize(mid);
+              if (panelFits()) lo = mid;
+              else hi = mid;
+            }
+            applyResize(lo);
+            if (!panelFits()) applyResize(prev.s);
+          } else {
+            applyResize(prev.s);
+          }
+          hitLimit = true;
         }
+      }
+      if (hitLimit && !g.maxNoted) {
+        g.maxNoted = true;
+        showLimitPrompt();
       }
       queueFrame();
     });
@@ -1927,7 +2129,10 @@
       if (state.sel && focusedHit && arrowKeys.includes(e.key)) {
         e.preventDefault();
         const item = curItems.find((it) => it.id === state.sel); if (!item) return;
-        const current = state.layout[item.id] || { s: item.s, cx: item.cx, cy: item.cy };
+        const baseRec = state.layout[item.id] || { s: item.s, cx: item.cx, cy: item.cy };
+        const previous = { ...baseRec };
+        const current = { ...baseRec };
+        const wasDirty = state.dirty;
         if (e.altKey) {
           // Alt + arrows resizes the selected item without requiring a pointer gesture.
           const factor = e.shiftKey ? 1.05 : 1.01;
@@ -1942,13 +2147,49 @@
           if (e.key === "ArrowUp") current.cy -= step;
           if (e.key === "ArrowDown") current.cy += step;
         }
-        const previous = { ...(state.layout[item.id] || { s: item.s, cx: item.cx, cy: item.cy }) };
-        state.layout[item.id] = current;
-        const keyboardItems = layoutItems();
-        const keyboardSmallest = smallestPx(keyboardItems);
-        if (!withinLimits(keyboardItems, curPpi) || (keyboardSmallest && keyboardSmallest < requiredLetterIn() * curPpi - 0.05)) {
-          state.layout[item.id] = previous;
-          showNote("This adjustment would exceed the allowed manufacturing size limits.");
+        const applyRec = (rec) => { state.layout[item.id] = { ...rec }; };
+        const measuredFits = () => {
+          const its = layoutItems();
+          const ppi = effPpi(byId(P.sizes, state.sizeId)) || curPpi;
+          return { its, ppi, fits: withinLimits(its, ppi) };
+        };
+        applyRec(current);
+        state.dirty = true;
+        let probe = measuredFits();
+        const kbSmallest = smallestPx(probe.its);
+        if (kbSmallest && kbSmallest < requiredLetterIn() * probe.ppi - 0.05) {
+          applyRec(previous);
+          state.dirty = wasDirty;
+          showNote(`Smallest letter must be at least ${requiredLetterIn()}" (${(requiredLetterIn() * 2.54).toFixed(1)} cm)`);
+          return;
+        }
+        if (!probe.fits) {
+          if (e.altKey && current.s > previous.s) {
+            // Clamp keyboard resize to the largest scale that fits the sheet.
+            applyRec(previous);
+            const baseProbe = measuredFits();
+            let lo = previous.s;
+            let hi = current.s;
+            if (baseProbe.fits) {
+              for (let i = 0; i < 16; i++) {
+                const mid = (lo + hi) / 2;
+                applyRec({ ...previous, s: mid });
+                probe = measuredFits();
+                if (probe.fits) lo = mid;
+                else hi = mid;
+              }
+              applyRec({ ...previous, s: lo });
+              if (!measuredFits().fits) applyRec(previous);
+            } else {
+              applyRec(previous);
+            }
+          } else {
+            applyRec(previous);
+            state.dirty = wasDirty;
+          }
+          showLimitPrompt();
+          renderPreview({ fit: false });
+          setTimeout(pushHistory, 0);
           return;
         }
         state.dirty = true;
@@ -2062,6 +2303,7 @@
       return;
     }
 
+    const autoFitted = fitToMaxLimit();
     const m = calcMetrics();
 
     const stage = $("preview-stage");
@@ -2089,8 +2331,9 @@
     const box = unionBox(items);
     const dims = dimsFromBox(box, curPpi, items);
     applyAreaPricing(m, box ? dims : null);
-    if (box && (dims.widthIn > LIM.maxWidthIn || dims.heightIn > LIM.maxHeightIn)) {
-      showNote(`This sign is larger than our biggest acrylic sheet (${LIM.maxWidthIn / 12} ft × ${LIM.maxHeightIn / 12} ft). Please shorten the text or choose a smaller size.`);
+    const stillOverLimit = Boolean(box && !withinLimits(items, curPpi));
+    if (autoFitted || stillOverLimit) {
+      showLimitPrompt();
     }
 
     const formatted = H.rupees(m.price);
