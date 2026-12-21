@@ -2330,7 +2330,6 @@
     const sizeWrap = $("size-cards");
     if (!sizeWrap) return;
     const box = curItems.length ? unionBox(curItems) : null;
-    const sp = smallestPx(curItems);
     const selected = state.sizeId;
     sizeWrap.style.display = "block";
     const options = P.sizes
@@ -2344,11 +2343,9 @@
         const pp = effPpi(z);
         // same numbers as the preview: the real box of the current layout at this size
         const d = tierBox && pp ? dimsFromBox(tierBox, pp, curItems) : presetDims(z, hasIcon);
-        const small = sp && pp ? sp / pp : null;
         const t = totalForSize(z, d);
         const priceText = t ? H.rupees(t) : `From ${H.rupees(z.basePrice)}`;
-        const smallText = small ? ` (min ${small.toFixed(1)}")` : "";
-        return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} — ${d.widthIn}" × ${d.heightIn}"${smallText} · ${H.esc(priceText)}</option>`;
+        return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} — ${d.widthIn}" × ${d.heightIn}" · ${H.esc(priceText)}</option>`;
       })
       .join("");
     sizeWrap.innerHTML = `<select id="size-select" class="select" aria-label="Select Size" style="width:100%">${options}</select>`;
