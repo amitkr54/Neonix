@@ -65,7 +65,7 @@ window.NEON_CONFIG = {
         id: "small",
         label: "Small",
         desc: "Compact signs for desks, shelves & smaller spaces",
-        basePrice: 2000,
+        basePrice: 1850,
         perChar: 150,
         letterWidthIn: 3,
         heightIn: 10,
@@ -75,7 +75,7 @@ window.NEON_CONFIG = {
         id: "medium",
         label: "Medium",
         desc: "Balanced size for rooms, cafes & studios",
-        basePrice: 2000,
+        basePrice: 1850,
         perChar: 250,
         letterWidthIn: 4,
         heightIn: 13,
@@ -85,7 +85,7 @@ window.NEON_CONFIG = {
         id: "large",
         label: "Large",
         desc: "Larger displays for storefronts & statement walls",
-        basePrice: 2000,
+        basePrice: 1850,
         perChar: 300,
         letterWidthIn: 5,
         heightIn: 15,
@@ -120,6 +120,7 @@ window.NEON_CONFIG = {
     //   A) basePrice + characters x perChar   (per size, spaces not counted)
     //   B) width x height (each rounded UP to next 0.5 ft, min 1 ft) x sqFtRate   (internal billing only, no minimum)
     sqFtRate: 1200,
+    deliveryFee: 300,
     // Workshop rules for the smallest size each icon can be bent (used with js/icon-limits.js).
     // Check these against your neon flex data sheet and change them if your workshop differs.
     iconMake: {

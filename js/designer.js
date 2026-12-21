@@ -1066,7 +1066,7 @@
     m.areaPrice = Math.round(sqFt * rate);
     m.method = m.areaPrice > m.charPrice ? "area" : "character";
     const signPrice = Math.max(m.charPrice, m.areaPrice);
-    const flat = (m.hasIcon ? P.iconPrice * iconItemsFor(state.iconId) : 0) + m.board.extraPrice + m.bColor.extraPrice;
+    const flat = (P.deliveryFee || 0) + (m.hasIcon ? P.iconPrice * iconItemsFor(state.iconId) : 0) + m.board.extraPrice + m.bColor.extraPrice;
     m.addons = P.addons
       .filter((a) => state.addons.includes(a.id))
       .map((a) => ({ ...a, amount: a.percent ? Math.round((signPrice * a.percent) / 100) : a.extraPrice }));
@@ -2344,7 +2344,7 @@
         // same numbers as the preview: the real box of the current layout at this size
         const d = tierBox && pp ? dimsFromBox(tierBox, pp, curItems) : presetDims(z, hasIcon);
         const t = totalForSize(z, d);
-        const priceText = H.rupees(t || z.basePrice);
+        const priceText = H.rupees(t || (z.basePrice + (P.deliveryFee || 0)));
         return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} (${d.widthIn} × ${d.heightIn} in) &nbsp;${H.esc(priceText)}</option>`;
       })
       .join("");
