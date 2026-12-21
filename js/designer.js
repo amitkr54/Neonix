@@ -2344,8 +2344,8 @@
         // same numbers as the preview: the real box of the current layout at this size
         const d = tierBox && pp ? dimsFromBox(tierBox, pp, curItems) : presetDims(z, hasIcon);
         const t = totalForSize(z, d);
-        const priceText = t ? H.rupees(t) : `From ${H.rupees(z.basePrice)}`;
-        return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} — ${d.widthIn}" × ${d.heightIn}" · ${H.esc(priceText)}</option>`;
+        const priceText = H.rupees(t || z.basePrice);
+        return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} (${d.widthIn} × ${d.heightIn} in) &nbsp;${H.esc(priceText)}</option>`;
       })
       .join("");
     sizeWrap.innerHTML = `<select id="size-select" class="select" aria-label="Select Size" style="width:100%">${options}</select>`;
