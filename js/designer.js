@@ -2332,7 +2332,8 @@
     const box = curItems.length ? unionBox(curItems) : null;
     const sp = smallestPx(curItems);
     const selected = state.sizeId;
-    sizeWrap.innerHTML = P.sizes
+    sizeWrap.style.display = "block";
+    const options = P.sizes
       .map((z) => {
         let tierBox = box;
         if (box && state.iconId) {
@@ -2344,22 +2345,20 @@
         // same numbers as the preview: the real box of the current layout at this size
         const d = tierBox && pp ? dimsFromBox(tierBox, pp, curItems) : presetDims(z, hasIcon);
         const small = sp && pp ? sp / pp : null;
-        return `
-          <button type="button" class="size-card${z.id === state.sizeId ? " active" : ""}" data-size="${H.esc(z.id)}" aria-pressed="${z.id === state.sizeId}" aria-label="${H.esc(z.label)} size">
-            <span class="size-card-head">${H.esc(z.label)}</span>
-            <span class="size-card-row">Width: ${d.widthIn}"</span>
-            <span class="size-card-row">Height: ${d.heightIn}"</span>
-            ${small ? `<span class="size-card-row">Smallest letter: ${small.toFixed(1)}"</span>` : ""}
-            <span class="size-card-price">${(() => { const t = totalForSize(z, d); return t ? H.rupees(t) : `From ${H.rupees(z.basePrice)}`; })()}</span>
-          </button>`;
+        const t = totalForSize(z, d);
+        const priceText = t ? H.rupees(t) : `From ${H.rupees(z.basePrice)}`;
+        const smallText = small ? ` (min ${small.toFixed(1)}")` : "";
+        return `<option value="${H.esc(z.id)}"${z.id === state.sizeId ? " selected" : ""}>${H.esc(z.label)} — ${d.widthIn}" × ${d.heightIn}"${smallText} · ${H.esc(priceText)}</option>`;
       })
       .join("");
-    sizeWrap.querySelectorAll("[data-size]").forEach((btn) =>
-      btn.addEventListener("click", () => {
-        state.sizeId = btn.dataset.size;
+    sizeWrap.innerHTML = `<select id="size-select" class="select" aria-label="Select Size" style="width:100%">${options}</select>`;
+    const sizeSel = $("size-select");
+    if (sizeSel) {
+      sizeSel.addEventListener("change", () => {
+        state.sizeId = sizeSel.value;
         applyAutoFit();
-      })
-    );
+      });
+    }
     if (state.iconId) layoutItems(); // restore positions for the selected tier
     let note = $("size-note");
     if (!note) {
