@@ -427,17 +427,20 @@
   }
 
   function initAnalytics() {
-    const id = C.analytics && C.analytics.ga4Id;
-    if (id) {
+    const ga4Id = C.analytics && C.analytics.ga4Id;
+    const adsId = C.analytics && C.analytics.googleAdsId;
+    const primaryId = ga4Id || adsId;
+    if (primaryId) {
       const s = document.createElement("script");
       s.async = true;
-      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(primaryId);
       document.head.appendChild(s);
       window.dataLayer = window.dataLayer || [];
       function gtag(){ window.dataLayer.push(arguments); }
       window.gtag = window.gtag || gtag;
       gtag("js", new Date());
-      gtag("config", id, { anonymize_ip: true });
+      if (ga4Id) gtag("config", ga4Id, { anonymize_ip: true });
+      if (adsId) gtag("config", adsId);
     }
 
     const track = (name, params) => {

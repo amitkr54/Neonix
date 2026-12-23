@@ -917,6 +917,16 @@
         clear();
         clearPendingOrder();
 
+        const convId = C.analytics && C.analytics.purchaseConversion;
+        if (convId && typeof window.gtag === "function") {
+          window.gtag("event", "conversion", {
+            send_to: convId,
+            value: total || 1.0,
+            currency: "INR",
+            transaction_id: String(order?.orderRef || paymentId || "")
+          });
+        }
+
         root.innerHTML = `
           <div class="checkout-panel" style="max-width:680px;margin:1rem auto;text-align:center;padding:2rem">
             <p class="sp-eyebrow" style="color:var(--green)">Payment Successful</p>

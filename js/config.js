@@ -27,9 +27,11 @@ window.NEON_CONFIG = {
   hours: "Mon – Sat, 10:00 AM – 7:00 PM IST",
   gstNote: "Neonix is a brand of SIGNAGE SOLUTIONS · Proprietor: Pankaj Kumar Thakur · GST invoice available on request for business orders.",
 
-  // Analytics (set ga4Id to your "G-..." Measurement ID to enable tracking)
+  // Analytics (set ga4Id and/or Google Ads IDs to enable tracking)
   analytics: {
     ga4Id: "",
+    googleAdsId: "AW-954177946",
+    purchaseConversion: "AW-954177946/9_cZCO_H69IdEJqz_sYD",
   },
 
   // Consistent Store Policies (used across Home, Designer, FAQ, Shipping, Returns, Terms)
